@@ -38,5 +38,6 @@ export const siteConfig = {
     progressRail: true,
     sound: true,
     analytics: true,
+    speedInsights: true,
   },
 } as const;

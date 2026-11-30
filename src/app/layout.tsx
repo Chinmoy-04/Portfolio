@@ -1,4 +1,5 @@
 import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
 import { Archivo, JetBrains_Mono } from "next/font/google";
 import { Cursor } from "@/components/ui/Cursor";
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {siteConfig.features.customCursor && <Cursor />}
         {/* Vercel Web Analytics: cookie-free, no consent banner needed. */}
         {siteConfig.features.analytics && <Analytics />}
+        {siteConfig.features.speedInsights && <SpeedInsights />}
       </body>
     </html>
   );
