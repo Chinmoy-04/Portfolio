@@ -51,28 +51,38 @@ export const profile = {
   stack: [
     {
       group: "ML and vision",
-      items: ["PyTorch", "scikit-learn", "DINOv2", "Ultralytics YOLO", "OpenCV", "timm"],
-    },
-    {
-      group: "LLM, RAG and agents",
       items: [
-        "LangGraph",
-        "LlamaIndex",
-        "LightRAG",
-        "Ragas",
-        "Ollama",
-        "Chroma",
-        "FastAPI",
-        "Node.js",
+        "Python",
+        "PyTorch",
+        "scikit-learn",
+        "DINOv2",
+        "Ultralytics YOLO",
+        "OpenCV",
+        "timm",
+        "ONNX",
       ],
     },
     {
-      group: "Frontend and data",
-      items: ["React", "Next.js", "TypeScript", "Tailwind", "SQL", "R and tidyverse", "BigQuery"],
+      group: "LLM, RAG and agents",
+      items: ["LangGraph", "LlamaIndex", "LightRAG", "Ragas", "Ollama", "Chroma"],
+    },
+    {
+      group: "Web and data",
+      items: [
+        "React",
+        "Next.js",
+        "TypeScript",
+        "Tailwind",
+        "Node.js",
+        "FastAPI",
+        "SQL",
+        "R and tidyverse",
+        "BigQuery",
+      ],
     },
     {
       group: "Hardware",
-      items: ["Raspberry Pi", "NVIDIA"],
+      items: ["Raspberry Pi", "CUDA"],
     },
   ],
 } as const;
