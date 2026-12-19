@@ -133,8 +133,9 @@ export const projects: Project[] = [
     // Figures supplied by the owner on 19 Dec 2026: 40 synthetic labelled cases.
     metrics: [
       { label: "Routing accuracy, 40 synthetic cases", value: "100%" },
-      { label: "SOP Recall@3 (hybrid + rerank)", value: "58% → 82%" },
-      { label: "Multi-hop recall with knowledge graph", value: "62% → 100%" },
+      // Narrow no-break spaces (\u202f) keep each value on one line in its metric column.
+      { label: "SOP Recall@3 (hybrid + rerank)", value: "58%\u202f→\u202f82%" },
+      { label: "Multi-hop recall with knowledge graph", value: "62%\u202f→\u202f100%" },
       { label: "Tickets without approval", value: "0" },
     ],
     stack: [
