@@ -129,11 +129,12 @@ export const projects: Project[] = [
     year: 2026,
     domain: "agents",
     summary:
-      "Investigates synthetic paint-shop quality events using LangGraph, retrieval over documents and SQL over process data, and ends in action tickets that a human approves.",
-    // From evaluation/last_results.json: 16 synthetic labelled cases, no vision model.
+      "Investigates synthetic paint-shop quality events with a multi-agent LangGraph system. Parallel specialists (environment, equipment, process) use real tool calls over plant data and hybrid RAG over SOPs. Every run streams live to a React control room, and an investigation ends in an action ticket only after a human approves it.",
+    // Figures supplied by the owner on 19 Dec 2026: 40 synthetic labelled cases.
     metrics: [
-      { label: "Routing accuracy, 16 synthetic cases", value: "1.0" },
-      { label: "SOP recall@3", value: "1.0" },
+      { label: "Routing accuracy, 40 synthetic cases", value: "100%" },
+      { label: "SOP Recall@3 (hybrid + rerank)", value: "58% → 82%" },
+      { label: "Multi-hop recall with knowledge graph", value: "62% → 100%" },
       { label: "Tickets without approval", value: "0" },
     ],
     stack: [
@@ -141,11 +142,16 @@ export const projects: Project[] = [
       "LangGraph",
       "LlamaIndex",
       "Chroma",
-      "Ollama (Qwen2.5 3B)",
-      "n8n",
+      "vLLM (Qwen2.5 3B)",
       "FastAPI",
-      "SQLite",
-      "Streamlit",
+      "PostgreSQL",
+      "React + TypeScript",
+      "n8n",
+      "A2A / Microsoft Agent Framework",
+      "Langfuse",
+      "Prometheus / Grafana",
+      "Docker",
+      "Three.js",
     ],
     links: { repo: "https://github.com/Chinmoy-04/paintops" },
     hero: {
