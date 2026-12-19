@@ -30,7 +30,7 @@ Order below is the order on the site.
 - **Summary:** Agents run a one-person shop: refunds go through the PayPal Agent Toolkit and supplier payments through PayPal Payouts. Each decision lands in a live AG Grid control room where the owner can approve, edit or roll it back. Built for the PayPal AI Hackathon.
 - **Stack:** TypeScript, Node.js, Fastify, React, AG Grid, PayPal Agent Toolkit
 - **Repo:** https://github.com/Chinmoy-04/ShopCrew-PayPal
-- **Demo:** none found on D: (no video link or hosted URL; the repo has a Render config). **CONFIRM** if there is one
+- **Demo:** https://shopcrew.onrender.com (confirmed 19 Dec 2026)
 - **Hero emblem:** a five-node agent graph with one node paused for approval
 - **Role:** solo build (confirmed 21 Nov 2026). Hackathon judging ends 15 Dec 2026, so no result yet
 - **Year:** 2026

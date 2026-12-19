@@ -113,7 +113,10 @@ export const projects: Project[] = [
     summary:
       "Agents run a one-person shop: refunds go through the PayPal Agent Toolkit and supplier payments through PayPal Payouts. Each decision lands in a live AG Grid control room where the owner can approve, edit or roll it back. Built for the PayPal AI Hackathon.",
     stack: ["TypeScript", "Node.js", "Fastify", "React", "AG Grid", "PayPal Agent Toolkit"],
-    links: { repo: "https://github.com/Chinmoy-04/ShopCrew-PayPal" },
+    links: {
+      repo: "https://github.com/Chinmoy-04/ShopCrew-PayPal",
+      demo: "https://shopcrew.onrender.com",
+    },
     hero: {
       emblem: { kind: "generator", id: "agent-graph" },
       accentRegion: "pending-node",
