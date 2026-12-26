@@ -10,6 +10,9 @@ export type EmblemSource = {
   accentRegion?: string;
 };
 
+/** Each emblem is sampled in a task of its own, so the page stays responsive however many there are. */
+const ownTask = () => new Promise((resolve) => setTimeout(resolve));
+
 /** Half the thickness given to a flat drawing, against half its longer side */
 const DEPTH = 0.12;
 /** Thinner for a name: its letters are small against its width */
@@ -37,8 +40,7 @@ export async function loadEmblem(
 ): Promise<Cloud> {
   switch (emblem.kind) {
     case "shape":
-      // Each shape is built in a task of its own, so the page stays responsive.
-      await new Promise((resolve) => setTimeout(resolve));
+      await ownTask();
       return shapes[emblem.id](count);
     case "svg":
       return sampleSvg(emblem.src, count, {
@@ -47,12 +49,14 @@ export async function loadEmblem(
         depth: emblem.depth ?? DEPTH,
       });
     case "generator":
+      await ownTask();
       return sampleGenerator(emblem.id, count, { solid: true, depth: DEPTH });
     case "text":
       // The canvas falls back to another face silently if the font is not loaded yet.
       // Only the first family is awaited: next/font's fallback face is
       // local("Arial"), which phones without Arial fail to load, rejecting the call.
       if (fontFamily) await document.fonts.load(`900 160px ${fontFamily.split(",")[0]}`);
+      await ownTask();
       // A chapter sets one word per line, so a long name still fills its place.
       return plain
         ? sampleText(name, count, { fontFamily, fontStretch, align })

@@ -7,11 +7,15 @@
   To add a project:
     1. Copy the template below into the array.
     2. For a hero chapter, keep the `hero` block; delete it to list the
-       project only. `{ kind: "text" }` needs no artwork: the particles form
-       the project's name.
-    3. For a solid 3D shape, see "How to write a shape" in docs/UPGRADE.md.
-       For a flat drawing, copy public/emblems/_template.svg to
-       public/emblems/<slug>.svg, draw it, and point `src` at it.
+       project only. Whatever the emblem, the chapter gets depth, light and a
+       shape the visitor can turn. Pick one:
+         { kind: "text" }              no artwork: the project's name in 3D
+         { kind: "svg", src: "..." }   a flat drawing, given depth. Copy
+           public/emblems/_template.svg to public/emblems/<slug>.svg and draw
+           it. `accentRegion` is the id of the part that turns amber.
+         { kind: "shape", id: "..." }  optional: a shape built in code. See "How
+           to write a shape" in docs/UPGRADE.md.
+    3. Drop `accentRegion` unless the emblem is an SVG.
     4. Run `npm run check:projects` (it also runs before every build).
 
   `role`, `highlights`, `metrics`, `image`, `demo` and `paper` are optional:

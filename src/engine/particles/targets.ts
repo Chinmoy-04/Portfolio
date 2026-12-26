@@ -10,7 +10,9 @@ import type { Cloud } from "./sample";
 */
 /** The atlas's measures, known before the clouds are. */
 export function atlasLayout(count: number) {
-  const width = Math.ceil(Math.sqrt(count));
+  // Wider than square: emblems stack downwards, and twenty of them still fit
+  // a GPU with a 4096 px texture limit.
+  const width = Math.ceil(Math.sqrt(count * 4));
   const normalRows = Math.ceil(count / width);
   return { width, normalRows, rowsPerEmblem: normalRows * 2 };
 }

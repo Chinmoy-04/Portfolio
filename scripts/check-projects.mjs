@@ -3,8 +3,6 @@
   with a clear message instead of silently in the browser.
 
     npm run check:projects        (also runs before every `npm run build`)
-
-  Generator ids are checked by TypeScript, not here.
 */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,6 +10,20 @@ import { projects } from "../src/content/projects.ts";
 
 const root = join(import.meta.dirname, "..");
 const errors = [];
+
+/*
+  Names registered in an engine file's `export const <list> = { ... }`. Read as
+  text, because the engine's own imports only resolve inside Next.js.
+*/
+function registered(file, list) {
+  const code = readFileSync(join(root, "src/engine/particles", file), "utf8");
+  const body = code.match(new RegExp(`export const ${list} = \\{([^}]*)\\}`))?.[1] ?? "";
+  return [...body.matchAll(/^\s*"?([\w-]+)"?\s*[:,]/gm)].map((m) => m[1]);
+}
+const ids = {
+  shape: registered("shapes/index.ts", "shapes"),
+  generator: registered("generators.ts", "generators"),
+};
 const seen = new Set();
 
 for (const p of projects) {
@@ -45,9 +57,26 @@ for (const p of projects) {
         errors.push(`${at}: metric "${label}" says "${text}" but draws ${number}`);
   }
 
-  const emblem = p.hero?.emblem;
-  if (emblem?.kind !== "svg") continue;
+  if (!p.hero) continue;
+  const emblem = p.hero.emblem;
+  if (!emblem) {
+    errors.push(`${at}: hero has no emblem. { kind: "text" } is enough, or delete the hero block`);
+    continue;
+  }
+  if (ids[emblem.kind] && !ids[emblem.kind].includes(emblem.id))
+    errors.push(
+      `${at}: there is no ${emblem.kind} called "${emblem.id}". Use one of: ${ids[emblem.kind].join(", ")}`,
+    );
+  if (!["shape", "generator", "svg", "text"].includes(emblem.kind))
+    errors.push(
+      `${at}: emblem kind "${emblem.kind}" does not work. Use "text", "svg", "shape" or "generator"`,
+    );
+  if (emblem.kind !== "svg") continue;
 
+  if (!emblem.src) {
+    errors.push(`${at}: the svg emblem has no src, for example "/emblems/${p.slug}.svg"`);
+    continue;
+  }
   const file = join(root, "public", emblem.src);
   if (!emblem.src.startsWith("/") || !existsSync(file)) {
     errors.push(`${at}: emblem ${emblem.src} not found (expected public${emblem.src})`);
