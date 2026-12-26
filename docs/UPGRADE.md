@@ -24,6 +24,19 @@ Where the two disagree, this file wins.
 - The counter opening with Enter after 100, sound, the progress rail, `/work`, and all fallbacks (no WebGL, reduced motion, phones).
 - Real numbers only in `projects.ts`. Invent nothing about a project.
 
+## Adding a project later must stay easy
+
+The owner will add more projects. This is a requirement for every session, not a nice-to-have.
+
+- One new entry in `src/content/projects.ts` is enough. The chapter, progress rail, scroll length, project row and `/work` all follow from it. No other file has to change.
+- No custom shape is needed. A chapter with only an SVG, or with `{ kind: "text" }`, still gets real depth, lighting and the same interaction by default. A hand-built shape is an optional extra: one file in `shapes/` and one line to register it.
+- Screenshot, comparable metrics, demo link and highlights are optional. A row without them looks finished, not empty.
+- Nothing is hard-coded to seven or eight projects, or to a certain project's slug: not the layout, camera path, colours, sound or tests.
+- `npm run check:projects` explains in plain words what is wrong with an entry.
+- The template at the top of `projects.ts` stays correct and complete.
+
+Session 6 proves it: add a made-up ninth and tenth project (one text, one SVG) using only the template, check every page and size, then remove them.
+
 ## How a 3D chapter works
 
 One canvas, one `Points` object, the same morph and ASCII pass. What changes is the data and the shading:
