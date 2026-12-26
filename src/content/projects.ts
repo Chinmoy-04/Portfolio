@@ -396,8 +396,9 @@ export const projects: Project[] = [
     // The repo ships code only; no leaderboard or validation scores are published.
     stack: ["Python", "PyTorch", "timm", "ConvNeXt", "EfficientNetV2", "ONNX", "Ultralytics YOLO"],
     links: { repo: "https://github.com/Chinmoy-04/Industrial-Bottle-Inspection-System-Binary-" },
-    // To switch its chapter on, uncomment this once shapes/bottle.ts is real:
-    // hero: { emblem: { kind: "shape", id: "bottle" } },
+    hero: {
+      emblem: { kind: "shape", id: "bottle" },
+    },
   },
 ];
 
