@@ -8,8 +8,6 @@
 */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-// Installed with Next.js, which uses it to resize images.
-import sharp from "sharp";
 import { projects } from "../src/content/projects.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -24,18 +22,10 @@ for (const p of projects) {
   seen.add(p.slug);
 
   if (p.image) {
-    const { src, alt, width, height } = p.image;
-    const file = join(root, "public", src);
-    if (!alt.trim()) errors.push(`${at}: image needs an alt text that says what it shows`);
-    if (!src.startsWith("/") || !existsSync(file))
-      errors.push(`${at}: image ${src} not found (expected public${src})`);
-    else {
-      const real = await sharp(file).metadata();
-      if (real.width !== width || real.height !== height)
-        errors.push(
-          `${at}: image ${src} is ${real.width}×${real.height} pixels, but the entry says ${width}×${height}`,
-        );
-    }
+    const { file, alt } = p.image;
+    if (!alt?.trim()) errors.push(`${at}: image needs an alt text that says what it shows`);
+    if (!existsSync(join(root, "src/content/screenshots", file)))
+      errors.push(`${at}: image ${file} not found (expected src/content/screenshots/${file})`);
   }
 
   for (const { label, value, compare } of p.metrics ?? []) {

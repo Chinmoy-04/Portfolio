@@ -15,7 +15,7 @@
 
   `role`, `highlights`, `metrics`, `image`, `demo` and `paper` are optional:
   delete the lines you do not need. Only real numbers go in `metrics`, and only
-  a real screenshot in `image` (save it in public/projects/, about 1600 px wide).
+  a real screenshot in `image` (save a PNG, JPG or WebP in src/content/screenshots/).
 
   Template:
 
@@ -48,10 +48,8 @@
       paper: "https://arxiv.org/abs/0000.00000",
     },
     image: {
-      src: "/projects/my-project.webp",
+      file: "my-project.webp",
       alt: "What the screenshot shows, in one sentence.",
-      width: 1600,
-      height: 900,
     },
     hero: {
       emblem: { kind: "svg", src: "/emblems/my-project.svg" },
@@ -104,10 +102,10 @@ export type Project = {
   stack: string[];
   links: { repo?: string; demo?: string; paper?: string };
   /**
-   * A real screenshot in public/projects/, shown in the open row. Never a mock-up.
-   * Width and height are the file's own size in pixels.
+   * A real screenshot in src/content/screenshots/, shown in the open row. Never a
+   * mock-up. Its size is read from the file, and Next.js resizes it for each screen.
    */
-  image?: { src: string; alt: string; width: number; height: number };
+  image?: { file: string; alt: string };
   /** Omit to keep a project out of the hero */
   hero?: {
     emblem: Emblem;
@@ -171,10 +169,8 @@ export const projects: Project[] = [
     },
     // Screenshot of subspacead.vercel.app/results, 26 Dec 2026.
     image: {
-      src: "/projects/subspacead.webp",
+      file: "subspacead.webp",
       alt: "SubspaceAD results page: a dot plot of the reproduction against the paper, image AUROC for MVTec-AD and VisA at 1, 2 and 4 shots.",
-      width: 1600,
-      height: 760,
     },
     hero: {
       emblem: { kind: "svg", src: "/emblems/subspacead.svg" },
@@ -198,10 +194,8 @@ export const projects: Project[] = [
     },
     // Screenshot of shopcrew.onrender.com/control (simulated shop data), 26 Dec 2026.
     image: {
-      src: "/projects/shopcrew.webp",
+      file: "shopcrew.webp",
       alt: "ShopCrew control room: a grid of agent decisions with verdict, amount, confidence, and approve, reject and rollback buttons.",
-      width: 1600,
-      height: 900,
     },
     hero: {
       emblem: { kind: "generator", id: "agent-graph" },
@@ -259,10 +253,8 @@ export const projects: Project[] = [
     links: { repo: "https://github.com/Chinmoy-04/paintops" },
     // Frame of docs/demo.gif, shown in the repo README.
     image: {
-      src: "/projects/paintops.webp",
+      file: "paintops.webp",
       alt: "PaintOps 3D paint shop view: car bodies on a line in front of booth 03, captioned: the same defect keeps coming back in Booth 03.",
-      width: 800,
-      height: 450,
     },
     hero: {
       emblem: { kind: "svg", src: "/emblems/options/paintops-spray.svg" },
@@ -320,10 +312,8 @@ export const projects: Project[] = [
     },
     // Screenshot of the Compare page on rag-eval-engine.vercel.app, 26 Dec 2026.
     image: {
-      src: "/projects/rag-eval-engine.webp",
+      file: "rag-eval-engine.webp",
       alt: "RAG Eval Engine compare page: a radar chart of faithfulness, relevancy, precision and recall for seven retrieval pipelines.",
-      width: 1600,
-      height: 980,
     },
     hero: {
       emblem: { kind: "generator", id: "score-radar" },
@@ -381,10 +371,8 @@ export const projects: Project[] = [
     },
     // Cropped from demo/brag.jpg, shown in the repo README.
     image: {
-      src: "/projects/lightrag-local.webp",
+      file: "lightrag-local.webp",
       alt: "LightRAG Local chat screen: retrieval mode buttons for naive, local, global and hybrid beside a list of example questions.",
-      width: 968,
-      height: 773,
     },
     hero: {
       emblem: { kind: "generator", id: "knowledge-graph" },
@@ -421,10 +409,8 @@ export const projects: Project[] = [
     },
     // Screenshot of german-air.vercel.app/explore, 26 Dec 2026.
     image: {
-      src: "/projects/german-air.webp",
+      file: "german-air.webp",
       alt: "German Air dashboard: averages for NO2, PM10 and mortality above a 2019 to 2023 trend chart and a station type ring chart.",
-      width: 1600,
-      height: 806,
     },
     hero: {
       emblem: { kind: "svg", src: "/emblems/options/german-air-hexbin.svg" },

@@ -141,7 +141,7 @@ test("Skip to projects moves keyboard focus to the project list", async ({ page,
   await expect(page.getByRole("link", { name: "Skip to projects" })).toBeFocused();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: /^SubspaceAD/ }).first()).toBeFocused();
+  await expect(page.locator(`#p-${projects[0].slug} h3 button`)).toBeFocused();
 });
 
 test("the Enter button comes right after the top bar in tab order", async ({ page, isMobile }) => {

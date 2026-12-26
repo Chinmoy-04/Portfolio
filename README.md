@@ -91,7 +91,7 @@ Everything about a project lives in one typed entry in `src/content/projects.ts`
 1. Copy the template from the comment at the top of `projects.ts` into the `projects` array. Its position is its position on the site.
 2. To give it a hero chapter, keep the `hero` block; delete it to list the project only. `{ kind: "text" }` needs no artwork: the particles form the project's name.
 3. For a custom emblem, copy `public/emblems/_template.svg` to `public/emblems/<slug>.svg`, draw it, and point `src` at it.
-4. Optional: save a real screenshot in `public/projects/` and name it in `image`, and give a metric a `compare` block to draw it next to its baseline.
+4. Optional: save a real screenshot (PNG, JPG or WebP, any size) in `src/content/screenshots/` and name it in `image` with an alt text; give a metric a `compare` block to draw it next to its baseline.
 5. Run `npm run check:projects`. It also runs before every build.
 
 Chapter count, scroll length and the rail all follow automatically.

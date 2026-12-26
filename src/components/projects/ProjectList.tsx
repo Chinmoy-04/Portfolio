@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { domainLabels, type Project } from "@/content/projects";
@@ -213,6 +213,12 @@ function QuickLinks({ project }: { project: Project }) {
   );
 }
 
+/** Imported rather than named by URL, so its width and height come from the file. */
+function screenshot(file: string): StaticImageData {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- a static import cannot take a name from projects.ts
+  return require(`../../content/screenshots/${file}`).default;
+}
+
 function ProjectDetails({ project }: { project: Project }) {
   const { repo, demo, paper } = project.links;
   const { image } = project;
@@ -221,10 +227,8 @@ function ProjectDetails({ project }: { project: Project }) {
     <div data-field-clear className="pb-10 pl-[calc(2.25rem+0.75rem)] sm:pl-[calc(3rem+1rem)]">
       {image && (
         <Image
-          src={image.src}
+          src={screenshot(image.file)}
           alt={image.alt}
-          width={image.width}
-          height={image.height}
           sizes="(min-width: 1400px) 800px, (min-width: 1024px) 58vw, 92vw"
           // Full width on phones: the row's indent would shrink it too far.
           className="border-line no-print mb-8 h-auto w-full border max-sm:-ml-12 max-sm:w-[calc(100%+3rem)] max-sm:max-w-none"
