@@ -31,12 +31,6 @@ html {
   scroll-padding-top: calc(var(--nav-h) + 1rem);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-}
-
 body {
   background: var(--bg);
   color: var(--text);
@@ -426,13 +420,37 @@ body {
   translate: 0 0;
 }
 
-/* Project row panel: expands by animating its grid track */
+/* Project row panel: the clicked one expands by animating its grid track */
 .project-panel {
   grid-template-rows: 0fr;
+}
+.project-panel[data-animated="true"] {
   transition: grid-template-rows 0.45s var(--ease-out);
 }
-.project-panel[data-open="true"] {
+.project-panel[data-open="true"],
+[data-ready="false"] > .project-row:target > .project-panel {
   grid-template-rows: 1fr;
+}
+
+/* Entrance of the blocks below the hero (EntranceMotion.tsx). data-wait is only
+   ever set by the script, on blocks still below the screen. The translate and
+   clip change no layout. */
+[data-reveal] {
+  transition:
+    opacity 0.5s var(--ease-out),
+    translate 0.7s var(--ease-out);
+}
+[data-wait] {
+  opacity: 0;
+  translate: 0 1rem;
+}
+/* A section heading prints in from the left in steps, like a row of cells. */
+[data-reveal] > .type-h1 {
+  clip-path: inset(-10% -5% -20%);
+  transition: clip-path 0.6s steps(12);
+}
+[data-wait] > .type-h1 {
+  clip-path: inset(-10% 105% -20% -5%);
 }
 
 @media print {
@@ -451,6 +469,13 @@ body {
   }
   .project-panel {
     grid-template-rows: 1fr !important;
+  }
+  [data-wait] {
+    opacity: 1;
+    translate: none;
+  }
+  [data-wait] > .type-h1 {
+    clip-path: none;
   }
   .project-row {
     break-inside: avoid;

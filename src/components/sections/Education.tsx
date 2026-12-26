@@ -7,7 +7,7 @@ import { profile } from "@/content/profile";
 */
 export function Education() {
   return (
-    <div data-field-clear className="mt-16">
+    <div data-field-clear data-reveal className="mt-16">
       <h3 className="type-label text-accent">Education</h3>
 
       <ol className="border-line mt-8 ml-[5px] border-l">

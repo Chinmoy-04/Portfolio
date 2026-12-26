@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { heroProjects, projects } from "../src/content/projects";
 
 const firstChapter = heroProjects[0];
@@ -190,4 +190,105 @@ test("coming home from /work keeps the live hero", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("html")).toHaveAttribute("data-hero", "live");
   await expect(page.locator(".intro-counter")).toBeHidden();
+});
+
+/** Records the scroll position on every frame from now on, in window.__scrolls. */
+async function recordScroll(page: Page) {
+  await page.evaluate(() => {
+    const scrolls: number[] = [];
+    Object.assign(window, { __scrolls: scrolls });
+    const tick = () => {
+      scrolls.push(Math.round(window.scrollY));
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+}
+
+/**
+ * Distinct positions the page passed through: the start and the landing, plus one
+ * more where the browser's own anchor jump comes first. A glide has dozens.
+ */
+const scrollStops = (page: Page) =>
+  page.evaluate(() => [...new Set((window as unknown as { __scrolls: number[] }).__scrolls)]);
+
+/** Where a target ends up under the top bar: scroll-padding-top, nav height plus 1rem. */
+const LANDING = 80;
+const topOf = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+
+test("View projects jumps straight to the list, not through the chapters", async ({ page }) => {
+  await page.goto("/?intro=none");
+  await recordScroll(page);
+  await page
+    .getByRole("navigation", { name: "Primary" })
+    .getByRole("link", { name: "View projects" })
+    .click();
+  await expect.poll(() => topOf(page, "#projects")).toBe(LANDING);
+  await page.waitForTimeout(500);
+  expect(await topOf(page, "#projects")).toBe(LANDING);
+  expect((await scrollStops(page)).length).toBeLessThanOrEqual(3);
+});
+
+test("a chapter link jumps to its row, also while another row is open", async ({ page }) => {
+  await page.goto(`/?intro=none#p-${firstChapter.slug}`);
+  // The page's own jump has run once the row is open.
+  await expect(page.locator(`#p-${firstChapter.slug} h3 button`)).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect.poll(() => topOf(page, `#p-${firstChapter.slug}`)).toBe(LANDING);
+
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await recordScroll(page);
+  const link = page.getByRole("link", { name: `Read the project: ${lastChapter.name}` });
+  await link.dispatchEvent("click", { button: 0 });
+  await expect.poll(() => topOf(page, `#p-${lastChapter.slug}`)).toBe(LANDING);
+  // The row above it has closed without dragging the target away.
+  await page.waitForTimeout(700);
+  expect(await topOf(page, `#p-${lastChapter.slug}`)).toBe(LANDING);
+  expect((await scrollStops(page)).length).toBeLessThanOrEqual(3);
+  await expect(page).toHaveURL(new RegExp(`#p-${lastChapter.slug}$`));
+});
+
+test("the page runs Projects, Stack, About, Contact, and so does its section nav", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/?intro=none");
+  const order = ["Projects", "Stack", "About", "Contact"];
+  await expect(page.locator("main section[id]:not(#top) h2")).toHaveText(order);
+  if (isMobile) return;
+  await expect(
+    page.getByRole("navigation", { name: "Sections" }).getByRole("link", { includeHidden: true }),
+  ).toHaveText(order);
+});
+
+test("blocks below the hero appear once reached, and never hide under reduced motion", async ({
+  page,
+}) => {
+  await page.goto("/?intro=none");
+  const about = page.locator("#about [data-reveal]").first();
+  await expect(about).toHaveAttribute("data-wait", "");
+  await about.scrollIntoViewIfNeeded();
+  await expect(about).not.toHaveAttribute("data-wait");
+  await expect(about).toHaveCSS("opacity", "1");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await page.waitForTimeout(500);
+  await expect(page.locator("[data-wait]")).toHaveCount(0);
+});
+
+test("the cursor frame lets go of the Enter button once it is gone", async ({ page, isMobile }) => {
+  test.skip(isMobile, "no custom cursor on touch");
+  await page.goto("/?intro=counter&enter=after");
+  const enter = page.getByRole("button", { name: "Enter", exact: true });
+  await expect(enter).toBeVisible({ timeout: 12_000 });
+  await enter.hover();
+  const frame = page.locator(".cursor-frame");
+  await expect(frame).toHaveAttribute("data-state", "link");
+  await enter.click();
+  await expect(frame).not.toHaveAttribute("data-state", "link");
 });

@@ -17,6 +17,9 @@ import { useEffect, useRef } from "react";
   reduced motion the frame snaps instead of trailing. Positions are written
   straight to the DOM every frame, never through React state.
 */
+/** How often the target under a still pointer is looked up again, in milliseconds */
+const CHECK_MS = 120;
+
 export function Cursor() {
   const dotRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -76,13 +79,16 @@ export function Cursor() {
       delete frame.dataset.press;
     };
 
-    // Scrolling moves the page under a still pointer, so re-check what is
-    // under it whenever the scroll position changes.
+    // The page also changes under a still pointer: it scrolls, or a button goes
+    // away once it is clicked (Enter). Re-check what is under the pointer on
+    // every scroll, and otherwise every CHECK_MS.
     let lastScroll = window.scrollY;
+    let lastCheck = 0;
 
-    const loop = () => {
-      if (visible && window.scrollY !== lastScroll) {
+    const loop = (now: number) => {
+      if (visible && (window.scrollY !== lastScroll || now - lastCheck > CHECK_MS)) {
         lastScroll = window.scrollY;
+        lastCheck = now;
         setState(document.elementFromPoint(x, y));
       }
       const ease = reduce ? 1 : 0.22;

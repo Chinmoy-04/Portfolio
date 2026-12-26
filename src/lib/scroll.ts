@@ -29,9 +29,16 @@ export function setScrollHold(release: (() => void) | null) {
 
 export function scrollToElement(el: HTMLElement, { immediate = false } = {}) {
   hold?.();
-  if (instance) {
-    instance.scrollTo(el, { immediate });
+  if (instance && !immediate) {
+    instance.scrollTo(el);
   } else {
-    el.scrollIntoView({ block: "start", behavior: immediate ? "instant" : "auto" });
+    el.scrollIntoView({ block: "start", behavior: "instant" });
+    syncLenis();
   }
+}
+
+/** After a native scroll: drops any glide in progress and carries on from the new position. */
+export function syncLenis() {
+  instance?.stop();
+  instance?.start();
 }

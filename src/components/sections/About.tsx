@@ -9,11 +9,16 @@ import { Education } from "./Education";
 export function About() {
   return (
     <section id="about" aria-labelledby="about-title" className="pt-28 lg:pt-36">
-      <h2 id="about-title" data-field-clear className="type-h1 w-fit">
-        About
-      </h2>
+      <div data-reveal>
+        <h2 id="about-title" data-field-clear className="type-h1 w-fit">
+          About
+        </h2>
+      </div>
 
-      <div className="mt-10 flex flex-col gap-10 lg:flex-row-reverse lg:items-start lg:justify-end">
+      <div
+        data-reveal
+        className="mt-10 flex flex-col gap-10 lg:flex-row-reverse lg:items-start lg:justify-end"
+      >
         <div data-field-clear className="w-[min(70%,300px)] shrink-0 lg:w-[260px] xl:w-[300px]">
           <Image
             src="/portrait-duotone.png"
@@ -31,7 +36,7 @@ export function About() {
         </div>
       </div>
 
-      <dl data-field-clear className="mt-12 grid gap-x-10 gap-y-6 sm:grid-cols-2">
+      <dl data-field-clear data-reveal className="mt-12 grid gap-x-10 gap-y-6 sm:grid-cols-2">
         <div>
           <dt className="type-label text-dim">Looking for</dt>
           <dd className="mt-2">{profile.openTo.replace(/^Looking for /, "").replace(/\.$/, "")}</dd>

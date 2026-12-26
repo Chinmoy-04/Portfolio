@@ -1,5 +1,6 @@
 import { Hero } from "@/components/hero/Hero";
 import { introScript } from "@/components/hero/intro";
+import { EntranceMotion } from "@/components/motion/EntranceMotion";
 import { FieldRegion } from "@/components/motion/FieldRegion";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { ProjectList } from "@/components/projects/ProjectList";
@@ -36,6 +37,7 @@ export default function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd).replace(/</g, "\\u003c") }}
       />
       <SmoothScroll />
+      <EntranceMotion />
       <SkipLink />
       <PinnedNav />
       <main id="main">
@@ -46,7 +48,7 @@ export default function HomePage() {
 
           <div>
             <section id="projects" aria-labelledby="projects-title">
-              <div data-field-clear className="mb-10">
+              <div data-field-clear data-reveal className="mb-10">
                 <h2 id="projects-title" className="type-h1">
                   Projects
                 </h2>
@@ -57,8 +59,8 @@ export default function HomePage() {
               <ProjectList projects={projects} />
             </section>
 
-            <About />
             <Stack />
+            <About />
           </div>
         </FieldRegion>
 

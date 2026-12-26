@@ -13,7 +13,9 @@
        public/emblems/<slug>.svg, draw it, and point `src` at it.
     4. Run `npm run check:projects` (it also runs before every build).
 
-  Only real numbers go in `metrics`. Leave it out until you have them.
+  `role`, `highlights`, `metrics`, `image`, `demo` and `paper` are optional:
+  delete the lines you do not need. Only real numbers go in `metrics`, and only
+  a real screenshot in `image` (save it in public/projects/, about 1600 px wide).
 
   Template:
 
@@ -23,9 +25,34 @@
     oneLine: "One sentence on what it does.",
     year: 2026,
     domain: "vision",
+    role: "Solo build",
     summary: "Two to four sentences.",
+    highlights: ["What it does, or what was hard."],
+    metrics: [
+      { label: "Test images", value: "120" },
+      // With `compare`, the value is drawn on a line next to its counterpart.
+      {
+        label: "Accuracy",
+        value: "91%",
+        compare: {
+          scale: [0, 100],
+          from: { label: "Baseline", value: 84, text: "84%" },
+          to: { label: "This model", value: 91 },
+        },
+      },
+    ],
     stack: ["Python"],
-    links: { repo: "https://github.com/Chinmoy-04/my-project" },
+    links: {
+      repo: "https://github.com/Chinmoy-04/my-project",
+      demo: "https://my-project.vercel.app",
+      paper: "https://arxiv.org/abs/0000.00000",
+    },
+    image: {
+      src: "/projects/my-project.webp",
+      alt: "What the screenshot shows, in one sentence.",
+      width: 1600,
+      height: 900,
+    },
     hero: {
       emblem: { kind: "svg", src: "/emblems/my-project.svg" },
       accentRegion: "accent",
@@ -43,6 +70,22 @@ export type Emblem =
   | { kind: "generator"; id: GeneratorId }
   | { kind: "text" };
 
+export type Metric = {
+  label: string;
+  value: string;
+  /**
+   * Only when `value` has a like-for-like counterpart (the paper's score, the
+   * baseline): draws both on one line. `to` is `value` as a number. Scale the
+   * line to the metric's full range, or to a range that all of a project's
+   * lines share.
+   */
+  compare?: {
+    scale: [number, number];
+    from: { label: string; value: number; text: string };
+    to: { label: string; value: number };
+  };
+};
+
 export type Project = {
   /** Used in URLs and anchors, e.g. #p-subspacead */
   slug: string;
@@ -57,9 +100,14 @@ export type Project = {
   summary: string;
   /** Two to four bullets: what it does, what was hard */
   highlights?: string[];
-  metrics?: { label: string; value: string }[];
+  metrics?: Metric[];
   stack: string[];
   links: { repo?: string; demo?: string; paper?: string };
+  /**
+   * A real screenshot in public/projects/, shown in the open row. Never a mock-up.
+   * Width and height are the file's own size in pixels.
+   */
+  image?: { src: string; alt: string; width: number; height: number };
   /** Omit to keep a project out of the hero */
   hero?: {
     emblem: Emblem;
@@ -86,9 +134,33 @@ export const projects: Project[] = [
       "A from-scratch reproduction of the SubspaceAD paper on MVTec-AD and VisA, for k in {1, 2, 4} shots across 5 seeds, with the paper's ablations and a web demo.",
     // From results/results.json in the SubspaceAD repo (mean over 5 seeds).
     metrics: [
-      { label: "MVTec-AD image AUROC, 4-shot (paper 98.0)", value: "97.4" },
-      { label: "VisA image AUROC, 4-shot (paper 94.7)", value: "94.0" },
-      { label: "MVTec-AD pixel AUROC, 4-shot (paper 97.9)", value: "97.9" },
+      {
+        label: "MVTec-AD image AUROC, 4-shot",
+        value: "97.4",
+        compare: {
+          scale: [90, 100],
+          from: { label: "Paper", value: 98, text: "98.0" },
+          to: { label: "This repo", value: 97.4 },
+        },
+      },
+      {
+        label: "VisA image AUROC, 4-shot",
+        value: "94.0",
+        compare: {
+          scale: [90, 100],
+          from: { label: "Paper", value: 94.7, text: "94.7" },
+          to: { label: "This repo", value: 94 },
+        },
+      },
+      {
+        label: "MVTec-AD pixel AUROC, 4-shot",
+        value: "97.9",
+        compare: {
+          scale: [90, 100],
+          from: { label: "Paper", value: 97.9, text: "97.9" },
+          to: { label: "This repo", value: 97.9 },
+        },
+      },
       { label: "Points below the paper, image AUROC", value: "0.6 to 1.4" },
     ],
     stack: ["Python", "PyTorch", "DINOv2", "FastAPI", "Next.js"],
@@ -96,6 +168,13 @@ export const projects: Project[] = [
       repo: "https://github.com/Chinmoy-04/Subspacead",
       demo: "https://subspacead.vercel.app",
       paper: "https://arxiv.org/abs/2602.23013",
+    },
+    // Screenshot of subspacead.vercel.app/results, 26 Dec 2026.
+    image: {
+      src: "/projects/subspacead.webp",
+      alt: "SubspaceAD results page: a dot plot of the reproduction against the paper, image AUROC for MVTec-AD and VisA at 1, 2 and 4 shots.",
+      width: 1600,
+      height: 760,
     },
     hero: {
       emblem: { kind: "svg", src: "/emblems/subspacead.svg" },
@@ -117,6 +196,13 @@ export const projects: Project[] = [
       repo: "https://github.com/Chinmoy-04/ShopCrew-PayPal",
       demo: "https://shopcrew.onrender.com",
     },
+    // Screenshot of shopcrew.onrender.com/control (simulated shop data), 26 Dec 2026.
+    image: {
+      src: "/projects/shopcrew.webp",
+      alt: "ShopCrew control room: a grid of agent decisions with verdict, amount, confidence, and approve, reject and rollback buttons.",
+      width: 1600,
+      height: 900,
+    },
     hero: {
       emblem: { kind: "generator", id: "agent-graph" },
       accentRegion: "pending-node",
@@ -131,11 +217,27 @@ export const projects: Project[] = [
     summary:
       "Investigates synthetic paint-shop quality events with a multi-agent LangGraph system. Parallel specialists (environment, equipment, process) use real tool calls over plant data and hybrid RAG over SOPs. Every run streams live to a React control room, and an investigation ends in an action ticket only after a human approves it.",
     // Figures supplied by the owner on 19 Dec 2026: 40 synthetic labelled cases.
+    // What each recall is compared with: evaluation/RETRIEVAL.md in the PaintOps repo.
     metrics: [
       { label: "Routing accuracy, 40 synthetic cases", value: "100%" },
-      // Narrow no-break spaces (\u202f) keep each value on one line in its metric column.
-      { label: "SOP Recall@3 (hybrid + rerank)", value: "58%\u202f→\u202f82%" },
-      { label: "Multi-hop recall with knowledge graph", value: "62%\u202f→\u202f100%" },
+      {
+        label: "SOP Recall@3",
+        value: "82%",
+        compare: {
+          scale: [0, 100],
+          from: { label: "Vectors only", value: 58, text: "58%" },
+          to: { label: "Hybrid + rerank", value: 82 },
+        },
+      },
+      {
+        label: "Multi-hop recall",
+        value: "100%",
+        compare: {
+          scale: [0, 100],
+          from: { label: "Plain retrieval", value: 62, text: "62%" },
+          to: { label: "Knowledge graph", value: 100 },
+        },
+      },
       { label: "Tickets without approval", value: "0" },
     ],
     stack: [
@@ -155,6 +257,13 @@ export const projects: Project[] = [
       "Three.js",
     ],
     links: { repo: "https://github.com/Chinmoy-04/paintops" },
+    // Frame of docs/demo.gif, shown in the repo README.
+    image: {
+      src: "/projects/paintops.webp",
+      alt: "PaintOps 3D paint shop view: car bodies on a line in front of booth 03, captioned: the same defect keeps coming back in Booth 03.",
+      width: 800,
+      height: 450,
+    },
     hero: {
       emblem: { kind: "svg", src: "/emblems/options/paintops-spray.svg" },
       accentRegion: "defect",
@@ -170,10 +279,27 @@ export const projects: Project[] = [
     summary:
       "A production-style evaluation engine for retrieval pipelines: document ingestion, synthetic question generation, Ragas scoring, and a dashboard for comparing configurations.",
     // From run 5 in data/rag_eval.db: 20 curated questions (written without an LLM), all seven pipelines.
+    // The comparisons are the run's baseline and hybrid_plus averages.
     metrics: [
       { label: "Pipelines compared", value: "7" },
-      { label: "Context recall, hybrid+", value: "0.73 to 0.91" },
-      { label: "Faithfulness, hybrid+", value: "0.55 to 0.64" },
+      {
+        label: "Context recall",
+        value: "0.91",
+        compare: {
+          scale: [0, 1],
+          from: { label: "Baseline", value: 0.73, text: "0.73" },
+          to: { label: "Hybrid+", value: 0.91 },
+        },
+      },
+      {
+        label: "Faithfulness",
+        value: "0.64",
+        compare: {
+          scale: [0, 1],
+          from: { label: "Baseline", value: 0.55, text: "0.55" },
+          to: { label: "Hybrid+", value: 0.64 },
+        },
+      },
       { label: "Curated test questions, 86-doc corpus", value: "20" },
     ],
     stack: [
@@ -191,6 +317,13 @@ export const projects: Project[] = [
     links: {
       repo: "https://github.com/Chinmoy-04/Rag-eval-engine",
       demo: "https://rag-eval-engine.vercel.app",
+    },
+    // Screenshot of the Compare page on rag-eval-engine.vercel.app, 26 Dec 2026.
+    image: {
+      src: "/projects/rag-eval-engine.webp",
+      alt: "RAG Eval Engine compare page: a radar chart of faithfulness, relevancy, precision and recall for seven retrieval pipelines.",
+      width: 1600,
+      height: 980,
     },
     hero: {
       emblem: { kind: "generator", id: "score-radar" },
@@ -246,6 +379,13 @@ export const projects: Project[] = [
       repo: "https://github.com/Chinmoy-04/lightrag-local",
       paper: "https://arxiv.org/abs/2410.05779",
     },
+    // Cropped from demo/brag.jpg, shown in the repo README.
+    image: {
+      src: "/projects/lightrag-local.webp",
+      alt: "LightRAG Local chat screen: retrieval mode buttons for naive, local, global and hybrid beside a list of example questions.",
+      width: 968,
+      height: 773,
+    },
     hero: {
       emblem: { kind: "generator", id: "knowledge-graph" },
       accentRegion: "hub",
@@ -263,14 +403,28 @@ export const projects: Project[] = [
       "An analysis of air pollution versus age-standardised respiratory mortality for all 16 German states, done in R notebooks and presented in an interactive Next.js dashboard.",
     // From german-air.vercel.app (checked 21 Nov 2026): Pearson r over 16 states x 5 years.
     metrics: [
-      { label: "NO₂ vs age-standardised mortality", value: "r +0.31" },
-      { label: "Same data, crude death rates", value: "r −0.29" },
+      {
+        label: "NO₂ vs respiratory mortality, Pearson r",
+        value: "+0.31",
+        compare: {
+          scale: [-1, 1],
+          from: { label: "Crude rates", value: -0.29, text: "−0.29" },
+          to: { label: "Age-standardised", value: 0.31 },
+        },
+      },
       { label: "States × years", value: "16 × 5" },
     ],
     stack: ["R", "tidyverse", "Next.js", "TypeScript"],
     links: {
       repo: "https://github.com/Chinmoy-04/German-air",
       demo: "https://german-air.vercel.app",
+    },
+    // Screenshot of german-air.vercel.app/explore, 26 Dec 2026.
+    image: {
+      src: "/projects/german-air.webp",
+      alt: "German Air dashboard: averages for NO2, PM10 and mortality above a 2019 to 2023 trend chart and a station type ring chart.",
+      width: 1600,
+      height: 806,
     },
     hero: {
       emblem: { kind: "svg", src: "/emblems/options/german-air-hexbin.svg" },

@@ -12,9 +12,13 @@ import "lenis/dist/lenis.css";
   reads the same scroll position every frame.
 
   Off on touch screens (native momentum is better there) and under
-  prefers-reduced-motion. In both cases the page scrolls natively and every
-  anchor still works.
+  prefers-reduced-motion. In both cases the page scrolls natively, and every
+  anchor jumps straight to its target.
 */
+
+/** Links to the project list or one project land at once, never through the hero's chapters. */
+const INSTANT = /^#(projects$|p-)/;
+
 export function SmoothScroll() {
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
@@ -31,8 +35,8 @@ export function SmoothScroll() {
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
-    // Same-page anchor links: glide to the target, offset for the top bar,
-    // and still update the URL and fire hashchange (project rows listen).
+    // Same-page anchor links: glide (or jump) to the target, offset for the top
+    // bar, and still update the URL and fire hashchange (project rows listen).
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -50,7 +54,7 @@ export function SmoothScroll() {
       const oldURL = location.href;
       history.pushState(null, "", url.hash);
       window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL: location.href }));
-      scrollToElement(target);
+      scrollToElement(target, { immediate: INSTANT.test(url.hash) });
       // A native anchor jump moves keyboard focus to the target; do the same,
       // so the next Tab continues from there. Hidden scroll markers are skipped.
       if (!target.closest("[aria-hidden='true']")) {
