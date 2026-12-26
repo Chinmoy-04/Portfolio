@@ -13,7 +13,17 @@ type Rect = { left: number; top: number; width: number; height: number };
 
   The library itself pauses off screen, holds a still frame under reduced
   motion, and leaves the page untouched without WebGL2.
+
+  It is mounted with the page, not on approach (`lazy: false`): "View projects"
+  arrives in one frame, and on a first visit the browser needs seconds to
+  compile the shaders. The first paint then freezes every canvas for a second or
+  two while the graphics driver finishes, and browsers put that off until the
+  field is shown. warmUp gets it done while the hero stands still. With the
+  shaders cached, both take no time.
 */
+
+/** How long the page must be still before warmUp, in ms: longer than the counter's dissolve runs on after the headline shows (Hero.tsx). */
+const STILL_MS = 2000;
 export function QuietField({ regionRef }: { regionRef: React.RefObject<HTMLElement | null> }) {
   const canvasHost = useRef<HTMLDivElement>(null);
 
@@ -63,6 +73,25 @@ export function QuietField({ regionRef }: { regionRef: React.RefObject<HTMLEleme
     // below the fold and the page is complete without it.
     let handle: BackgroundHandle | null = null;
     let cancelled = false;
+
+    let movedAt = performance.now();
+    const onScroll = () => {
+      movedAt = performance.now();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    let timer: ReturnType<typeof setTimeout>;
+    const warmUp = () => {
+      if (cancelled) return;
+      const { intro, introRevealed } = document.documentElement.dataset;
+      if (intro === "counter" && introRevealed === undefined) movedAt = performance.now();
+      if (performance.now() - movedAt < STILL_MS) {
+        timer = setTimeout(warmUp, 250);
+        return;
+      }
+      window.removeEventListener("scroll", onScroll);
+      handle?.field?.canvas.getContext("webgl2")?.flush();
+    };
+
     import("asciify-engine/kit")
       .then(({ background, drift }) => {
         if (cancelled) return;
@@ -70,6 +99,7 @@ export function QuietField({ regionRef }: { regionRef: React.RefObject<HTMLEleme
           preset: drift,
           ink: "--field-ink",
           accent: "--muted",
+          lazy: false,
           cursor: false,
           opacity: 0.55,
           clear: rects,
@@ -77,6 +107,7 @@ export function QuietField({ regionRef }: { regionRef: React.RefObject<HTMLEleme
           clearSoftness: 20,
           clearStrength: 0.95,
         });
+        handle.field?.ready.then(warmUp, () => {});
       })
       .catch(() => {
         // No WebGL or the field failed: the page is complete without it.
@@ -84,6 +115,8 @@ export function QuietField({ regionRef }: { regionRef: React.RefObject<HTMLEleme
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
       observer.disconnect();
       handle?.destroy();
     };

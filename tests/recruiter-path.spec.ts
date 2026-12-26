@@ -292,3 +292,39 @@ test("the cursor frame lets go of the Enter button once it is gone", async ({ pa
   await enter.click();
   await expect(frame).not.toHaveAttribute("data-state", "link");
 });
+
+test("the quiet field is ready before the list is reached, so a jump lands on it", async ({
+  page,
+}) => {
+  // Notes every canvas that has been drawn to.
+  await page.addInitScript(() => {
+    const draw = WebGL2RenderingContext.prototype.drawArrays;
+    WebGL2RenderingContext.prototype.drawArrays = function (...args) {
+      if (this.canvas instanceof HTMLCanvasElement) this.canvas.dataset.drawn = "";
+      return draw.apply(this, args);
+    };
+  });
+  await page.goto("/?intro=none");
+  // Compiled and drawn while the visitor is still at the top of the page: on a
+  // first visit that takes seconds, which a one-frame jump cannot hide.
+  const field = page.locator("canvas[data-ascii-kit]");
+  await expect(field).toHaveAttribute("data-drawn", "", { timeout: 20_000 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+  await page
+    .getByRole("navigation", { name: "Primary" })
+    .getByRole("link", { name: "View projects" })
+    .click();
+  // It shows by itself, without a scroll. Only the field is drawn in the page's
+  // left margin, so hiding it must change the picture there.
+  const margin = { x: 0, y: 100, width: 14, height: 500 };
+  await expect
+    .poll(async () => {
+      const shown = await page.screenshot({ clip: margin });
+      await field.evaluate((el) => (el.style.visibility = "hidden"));
+      const hidden = await page.screenshot({ clip: margin });
+      await field.evaluate((el) => (el.style.visibility = ""));
+      return shown.equals(hidden);
+    })
+    .toBe(false);
+});
