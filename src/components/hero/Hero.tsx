@@ -110,7 +110,7 @@ const LAST_FLOOR = 0.6;
 const GATHER = 0.35;
 const HOLD = 0.7;
 /** How far a shape turns over its chapter, radians */
-const CHAPTER_TURN = 2.2;
+const CHAPTER_TURN = 1;
 /** How far the visitor looks down on every shape, radians */
 const SHAPE_TILT = 0.22;
 /** Mid-hold, where each shape stands in the pose it was built in */
