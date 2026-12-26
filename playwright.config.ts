@@ -2,8 +2,11 @@ import { defineConfig, devices } from "@playwright/test";
 
 /*
   Smoke tests for the recruiter path. Uses the installed Microsoft Edge, so no
-  browser download is needed. Reuses a dev server already running on :3000.
+  browser download is needed. Reuses a dev server already running on the port
+  (3000, or PORT=3100 npm test when another checkout is using it).
 */
+const port = process.env.PORT ?? "3000";
+
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
@@ -11,7 +14,7 @@ export default defineConfig({
   // Each page runs a WebGL field; give assertions room when many windows share the GPU.
   expect: { timeout: 10_000 },
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: `http://localhost:${port}`,
     channel: "msedge",
   },
   projects: [
@@ -19,8 +22,8 @@ export default defineConfig({
     { name: "phone", use: { ...devices["Pixel 7"], channel: "msedge" } },
   ],
   webServer: {
-    command: "npm run dev",
-    url: "http://localhost:3000",
+    command: `npm run dev -- -p ${port}`,
+    url: `http://localhost:${port}`,
     reuseExistingServer: true,
     timeout: 120_000,
   },

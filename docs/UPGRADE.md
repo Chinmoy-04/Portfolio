@@ -36,16 +36,16 @@ One canvas, one `Points` object, the same morph and ASCII pass. What changes is 
 
 ### The eight shapes
 
-| # | Project | Shape | Amber |
-|---|---|---|---|
-| 1 | SubspaceAD | Hex nut with a threaded bore and chamfered edges | A scratch patch on one face |
-| 2 | ShopCrew | Agent graph in space: spheres joined by tubes | The node waiting for approval |
-| 3 | PaintOps | Spray gun with cup, trigger, nozzle and a cone of spray | The blemish in the spray |
-| 4 | RAG Eval Engine | Raised radar relief over a stack of document pages | The score polygon |
-| 5 | Air Gesture Controller | Open hand with real volume inside a 3D detection box | The fingertips |
-| 6 | LightRAG Local | Knowledge graph spread through a sphere, about 30 nodes | The hub |
-| 7 | German Air | Germany as hexagonal columns of different heights | The flagged columns |
-| 8 | Bottle Inspection | A turned glass bottle | The inspected band |
+| #   | Project                | Shape                                                   | Amber                         |
+| --- | ---------------------- | ------------------------------------------------------- | ----------------------------- |
+| 1   | SubspaceAD             | Hex nut with a threaded bore and chamfered edges        | A scratch patch on one face   |
+| 2   | ShopCrew               | Agent graph in space: spheres joined by tubes           | The node waiting for approval |
+| 3   | PaintOps               | Spray gun with cup, trigger, nozzle and a cone of spray | The blemish in the spray      |
+| 4   | RAG Eval Engine        | Raised radar relief over a stack of document pages      | The score polygon             |
+| 5   | Air Gesture Controller | Open hand with real volume inside a 3D detection box    | The fingertips                |
+| 6   | LightRAG Local         | Knowledge graph spread through a sphere, about 30 nodes | The hub                       |
+| 7   | German Air             | Germany as hexagonal columns of different heights       | The flagged columns           |
+| 8   | Bottle Inspection      | A turned glass bottle                                   | The inspected band            |
 
 German Air's column heights must come from real data or be equal; do not make up a pattern that looks like data.
 
@@ -61,16 +61,16 @@ German Air's column heights must come from real data or be equal; do not make up
 
 Each session does only its own row, and ticks it here with the date and one or two lines on the result.
 
-| # | Session | Main files | Needs | Status |
-|---|---|---|---|---|
-| 1 | 3D engine, interaction, and the SubspaceAD nut as the reference shape | `src/engine/particles/`, `Hero.tsx`, `projects.ts` (`hero` blocks) | – | |
-| 2 | Page below the hero: order, instant jump button, project rows | `ProjectList.tsx`, `src/components/sections/`, `page.tsx`, `SmoothScroll.tsx`, `lib/scroll.ts`, `Cursor.tsx` | – | |
-| 3 | Shapes A: ShopCrew, PaintOps, RAG Eval Engine, LightRAG | their own files in `shapes/` | 1 | |
-| 4 | Shapes B: Air Gesture, German Air, Bottle Inspection | their own files in `shapes/` | 1 | |
-| 5 | Opening and camera: living field behind the name, camera travel between chapters, hand-off to the list | `Hero.tsx`, `ParticleField.ts` | 1 | |
-| 6 | Whole-site check: phone, fallbacks, accessibility, performance, code review | all | 2–5 | |
-| 7 | Level 3 preview at `/lab/level-3` | `src/app/lab/level-3/` | 6 | |
-| 8 | Level 4 preview at `/lab/level-4` | `src/app/lab/level-4/` | 6 | |
+| #   | Session                                                                                                | Main files                                                                                                   | Needs | Status |
+| --- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ----- | ------ |
+| 1   | 3D engine, interaction, and the SubspaceAD nut as the reference shape                                  | `src/engine/particles/`, `Hero.tsx`, `projects.ts` (`hero` blocks)                                           | –     |        |
+| 2   | Page below the hero: order, instant jump button, project rows                                          | `ProjectList.tsx`, `src/components/sections/`, `page.tsx`, `SmoothScroll.tsx`, `lib/scroll.ts`, `Cursor.tsx` | –     |        |
+| 3   | Shapes A: ShopCrew, PaintOps, RAG Eval Engine, LightRAG                                                | their own files in `shapes/`                                                                                 | 1     |        |
+| 4   | Shapes B: Air Gesture, German Air, Bottle Inspection                                                   | their own files in `shapes/`                                                                                 | 1     |        |
+| 5   | Opening and camera: living field behind the name, camera travel between chapters, hand-off to the list | `Hero.tsx`, `ParticleField.ts`                                                                               | 1     |        |
+| 6   | Whole-site check: phone, fallbacks, accessibility, performance, code review                            | all                                                                                                          | 2–5   |        |
+| 7   | Level 3 preview at `/lab/level-3`                                                                      | `src/app/lab/level-3/`                                                                                       | 6     |        |
+| 8   | Level 4 preview at `/lab/level-4`                                                                      | `src/app/lab/level-4/`                                                                                       | 6     |        |
 
 1 and 2 run at the same time, then 3, 4 and 5, then 6, then 7 and 8.
 
@@ -82,5 +82,5 @@ The `/lab` pages are unlisted: `noindex`, out of the sitemap, blocked in `robots
 - Push with `git fetch`, `git rebase origin/main`, checks again if anything came in, then `git push origin HEAD:main`. Never force-push. Every push to `main` goes live on Vercel, so never push something half-finished.
 - No pull requests.
 - Commit messages describe the change and carry no co-author or tool attribution lines.
-- Another session may run a dev server on port 3000. Playwright reuses whatever answers there, so make sure the tests run against your own checkout.
+- Sessions run side by side in their own checkouts. Use your own port for dev servers and tests (`PORT=310<session number> npm test`), so you never test another checkout.
 - Touch only what your row needs. Report other findings; do not fix them.
