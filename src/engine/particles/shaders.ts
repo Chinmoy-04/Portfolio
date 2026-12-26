@@ -11,6 +11,14 @@
   from the upper left, a gloss and a rim. As a solid forms, its points grow from
   loose specks that add up into opaque discs that hide what is behind them, all
   in the same draw. Loose particles sit at the far plane, so they hide nothing.
+
+  Loose particles have two states:
+    air     chaos in a deep box around the camera's path. uTravel moves the box
+            past the camera; what leaves at the front comes back at the far end.
+    ground  a slow, lit landscape under the camera, for the opening and the
+            hand-off to the project list. Its points stay spread over the whole
+            screen while the landscape passes under them, so it is equally dense
+            everywhere, on any screen and at any speed.
 */
 
 /*
@@ -133,6 +141,25 @@ uniform mat3 uTurn;
 uniform float uSolidSize;
 // Where the pointer pushes points away from (scene units), and how hard
 uniform vec3 uPush;
+// 1 when feeding the ASCII pass
+uniform float uDataMode;
+// Half the view's width and height, per unit of distance from the camera
+uniform vec2 uSlope;
+uniform float uCameraZ;
+// Brightness of particles in the air
+uniform float uLoose;
+// How far the camera has travelled
+uniform float uTravel;
+// 1 when loose particles lie on the ground, 0 when they are in the air
+uniform float uGround;
+uniform float uGroundHeight;
+uniform float uGroundLight;
+// Height on screen (-1 to 1) below which the ground is kept dark, for text
+uniform float uGroundClear;
+// Size of a ground point, px
+uniform float uGroundSize;
+// Where the one amber peak stands (x, distance), and how much of it shows
+uniform vec3 uPeak;
 
 attribute float aRand;
 
@@ -160,6 +187,39 @@ float shade(vec3 n, vec3 v) {
   return 0.05 + 0.75 * max(dot(n, key), 0.0) + 0.22 * fill + 1.4 * gloss + 0.35 * rim;
 }
 
+// Depth of the box of loose particles, and how much of it is behind the shapes
+#define AIR_DEPTH 9.0
+#define AIR_BACK 5.5
+
+// The ground: camera height, how far the camera looks down, nearest and farthest point
+#define EYE 1.25
+#define PITCH 0.15
+#define GROUND_NEAR 2.3
+#define GROUND_FAR 20.0
+
+// The amber peak: how high it stands above the ground around it, and how wide it is
+#define PEAK_RISE 1.6
+#define PEAK_SIZE 0.5
+
+// Height of the ground at a place (x, distance): long ridges with finer ones on
+// them, only as fine as the particles can still show there, and higher far away.
+float ground(vec2 at) {
+  vec2 q = at + vec2(0.0, uTravel * 1.4 + uTime * 0.09);
+  float sum = 0.0;
+  float freq = 0.24;
+  float amp = 1.0;
+  float fine = 1.0 / (1.0 + at.y * at.y * 0.06);
+  // The finest ridges are not worth their noise where they hardly show.
+  for (int k = 0; k < 3 && amp > 0.04; k++) {
+    float n = snoise(vec3(q * freq * vec2(1.0, 1.5) + float(k) * 17.0, uTime * 0.035));
+    sum += amp * (k == 0 ? n : 0.5 - abs(n));
+    freq *= 2.1;
+    amp *= 0.42 * (k == 0 ? mix(fine, 1.0, 0.4) : fine);
+  }
+  vec2 d = at - uPeak.xy;
+  return sum * uGroundHeight * (0.8 + at.y * 0.07) + PEAK_RISE * uPeak.z * exp(-sqrt(dot(d, d) + 0.02) / PEAK_SIZE);
+}
+
 void main() {
   int i = gl_VertexID;
   ivec2 texel = ivec2(i % uWidth, i / uWidth + uRowOffset);
@@ -176,13 +236,60 @@ void main() {
 
   // The noise is most of this shader's cost, so each part runs only where it shows.
   vec3 p = position;
-  if (e < 1.0) {
-    // Chaos: the seed position carried along a slowly evolving flow field.
-    p += curl(position * 0.35 + vec3(0.0, 0.0, uTime * 0.035)) * uFlow;
-  }
   float size = uPointSize;
+  float loose = uLoose;
+  float amber = 0.0;
+  float lying = 0.0;
+  if (e < 1.0 && uGround > 0.5) {
+    // Even steps up the screen are even steps in one over the distance. The far
+    // ridges stand up and take more of the screen, so more points go there.
+    float near = 0.5 - position.y * 0.5;
+    float dist = 1.0 / mix(1.0 / GROUND_FAR, 1.0 / GROUND_NEAR, near * near);
+    vec2 at = vec2(position.x * 1.12 * uSlope.x * dist, dist);
+    // The height here, a step to the right and a step further away.
+    float reach = 0.03 * dist;
+    vec3 h;
+    for (int k = 0; k < 3; k++) h[k] = ground(at + reach * vec2(k == 1, k == 2));
+    vec3 n = normalize(vec3(h.x - h.y, reach, h.z - h.x));
+    // The camera looks down a little, so the horizon is above the middle.
+    vec2 c = vec2(cos(PITCH), sin(PITCH));
+    float y = h.x - EYE;
+    float away = dist * c.x - y * c.y;
+    p = vec3(at.x, y * c.x + dist * c.y, uCameraZ - away);
+
+    // Lit from beyond the ridges, so their crests glow and their near sides stay dark.
+    float crest = pow(max(dot(n, normalize(vec3(-0.6, 0.6, -0.55))), 0.0), 2.5);
+    float haze = exp(-max(dist - 7.0, 0.0) * 0.11);
+    float screen = p.y / (away * uSlope.y);
+    float clear = mix(0.1, 1.0, smoothstep(uGroundClear - 0.45, uGroundClear + 0.12, screen));
+    vec2 d = at - uPeak.xy;
+    amber = uPeak.z * smoothstep(0.3, 0.45, exp(-length(d) / PEAK_SIZE));
+    loose = uGroundLight * clear * (0.02 + 1.6 * crest * haze + 0.15 * amber);
+    lying = uDataMode;
+    // A slope that faces the camera pulls its points apart, so they grow to stay closed.
+    float slope = 1.0 + (h.z - h.x) / reach * dist / max(-y, 0.3);
+    float grow = max(sqrt(2.0 * near), 0.85) * sqrt(clamp(slope, 1.0, 6.0)) * (1.0 + 0.5 * amber);
+    // One that faces well away is behind its own ridge: not drawn.
+    if (slope < -2.0 && amber == 0.0) loose = 0.0;
+    size = mix(uPointSize, uGroundSize * away * grow, lying);
+  } else if (e < 1.0) {
+    // Chaos: the seed position carried along a slowly evolving flow field.
+    float along = fract(position.z * 0.5 + 0.5 + uTravel / AIR_DEPTH);
+    float far = uCameraZ + AIR_BACK;
+    p = vec3(position.xy * uSlope * far * 1.05, along * AIR_DEPTH - AIR_BACK);
+    p += curl(p * 0.35 + vec3(0.0, 0.0, uTime * 0.035)) * uFlow;
+    // One that passes close to the camera stays a speck.
+    size *= min(1.0, 2.0 * (uCameraZ - p.z) / uCameraZ);
+    // Most are dust, a few are bright, so the flight has something to pass.
+    float bright = pow(aRand, 6.0);
+    loose *= mix(0.25, 7.0, bright);
+    size *= 1.0 + bright;
+    // Dark at both ends, so no particle is seen jumping from one to the other.
+    loose *= smoothstep(0.0, 0.25, along) * (1.0 - smoothstep(0.85, 1.0, along));
+  }
   float light = 1.0;
-  vCover = 0.0;
+  // On the ground a point hides what is behind it until it takes off.
+  vCover = lying * (1.0 - smoothstep(0.0, 0.15, e));
   vec3 normal = vec3(0.0);
   if (e > 0.0) {
     vec4 surface = texelFetch(uTargets, texel + ivec2(0, uNormalRows), 0);
@@ -217,14 +324,14 @@ void main() {
       // The accent is the signal, so it keeps its strength in shadow.
       light = mix(light, max(light, 0.8 * step(0.001, light)), accent);
       light *= SOLID_LIGHT * tone * (1.0 + 0.2 * breath * step(1e-5, surface.w));
-      size = mix(uPointSize, max(spread * uSolidSize, 2.0 * -at.z), e);
-      vCover = smoothstep(0.6, 1.0, e);
+      size = mix(size, max(spread * uSolidSize, 2.0 * -at.z), e);
+      vCover = max(vCover, smoothstep(0.6, 1.0, e));
     }
   }
 
-  vAccent = accent * smoothstep(0.6, 1.0, e);
+  vAccent = max(accent * smoothstep(0.6, 1.0, e), amber * (1.0 - e));
   // The anomaly is the signal: its particles grow and brighten as it locks in.
-  vAlpha = mix(0.45, light, e) * (1.0 + 1.2 * vAccent);
+  vAlpha = mix(loose, light, e) * (1.0 + 1.2 * vAccent);
 
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;

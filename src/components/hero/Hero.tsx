@@ -24,8 +24,15 @@ import { ensureIntro, enterGate, heroLive, introVariant } from "./intro";
     hold     0.35 to 0.7 emblem complete and slowly turning
     release  0.7 to 0.9  emblem loosens, text fades out
     drift    0.9 to 1    back to chaos; the next emblem is swapped in unseen
-  After the last chapter the field thins out and the quiet field behind the
-  project list takes over.
+  The camera flies forward through the particles from one shape to the next
+  (camera()). It moves only between one hold and the following one, and stands
+  still while a shape is complete.
+
+  Behind the headline the loose particles lie on the ground: a slow landscape
+  with one amber peak where the first shape will stand. The first shape
+  is built out of it. The last one falls back into it, and as the
+  page scrolls on it flattens and dims into the quiet field behind the project
+  list.
 
   The headline and chapter text are real HTML, server rendered. The engine is
   imported after mount, in its own chunk.
@@ -44,15 +51,15 @@ import { ensureIntro, enterGate, heroLive, introVariant } from "./intro";
   page.tsx, which writes <html data-intro>:
     counter  a 0 to 100 counter that tracks the real loading work, capped at
              siteConfig.introMaxMs. At 100 the digits hand over to particles
-             in the same shape, which dissolve into the flowing field; then
-             the headline fades in out of the background. Without the field
+             in the same shape, which fall and become the landscape; the
+             headline fades in out of the background. Without the field
              it simply fades out and the headline fades in.
-    name     only flowing particles at first; then they assemble into the
+    name     only the landscape's particles at first; then they assemble into the
              name, in the headline's place and size, and the role line fades
              in. Scrolling scatters the name again. CSS (globals.css) hides
              the headline before first paint and shows it after the cap if the
              field never starts.
-    none     the headline over the chaos field, immediately
+    none     the headline over the landscape, immediately
 
   The counter can wait on an Enter button (siteConfig.enterGate, ?enter=):
     before   the counter shows 0 and waits; Enter starts the count
@@ -80,15 +87,20 @@ const INTRO_EMBLEM = chapters.length;
 const [first, ...rest] = profile.name.split(" ");
 /** The counter never finishes sooner than this, so it reads as a count, not a flash */
 const COUNTER_MIN_MS = 1400;
-/** How long the particles flow freely before they gather into the name */
+/** How long the particles lie loose before they gather into the name */
 const NAME_DELAY_MS = 1200;
 const NAME_ASSEMBLE_MS = 1800;
-/** Extra brightness for the free-flowing particles in the openings (1 = double) */
-const CHAOS_BOOST = 1.6;
-/** Extra brightness for the ASCII chaos between the opening and the first chapter */
-const ASCII_CHAOS_BOOST = 3;
-/** Counter hand-over, in ms from 100: particles dissolve, headline fades in, boost settles */
-const DISSOLVE = { start: 400, end: 1700, reveal: 1300, settle: 3200 };
+/** Extra brightness for loose particles while an opening draws them as plain points (1 = double) */
+const PLAIN_BOOST = 1.6;
+/**
+ * Counter hand-over, in ms from 100: the digits dissolve, the headline fades in,
+ * plain points turn into ASCII, which is at full brightness, the landscape has risen
+ */
+const DISSOLVE = { start: 400, end: 1700, reveal: 1300, print: 1800, bright: 2600, settle: 3200 };
+/** Name opening: spans scrolled when the name has come apart and ASCII takes over */
+const NAME_GONE = 0.45;
+/** Brightness left at the moment plain points and ASCII change places */
+const PRINT_DIP = 0.2;
 /** Width of the counter's ASCII bar, in characters */
 const BAR_CELLS = 32;
 const BAR_RAMP = ".:-+*=%@#";
@@ -99,14 +111,14 @@ const OPENING_VH = siteConfig.openingHeightVh;
 const CHAPTER_VH = siteConfig.chapterHeightVh;
 const TOTAL_VH = OPENING_VH + chapters.length * CHAPTER_VH;
 
-/** Scroll progress (0 to 1) to spans: the opening is span 0, chapter i is span 1 + i. */
-function toSpans(progress: number) {
-  const vh = progress * TOTAL_VH;
+/**
+ * Scrolled distance in vh to spans: the opening is span 0, chapter i is span 1 + i.
+ * It runs on past the last chapter while the stage scrolls off the screen.
+ */
+function toSpans(vh: number) {
   return vh < OPENING_VH ? vh / OPENING_VH : 1 + (vh - OPENING_VH) / CHAPTER_VH;
 }
 
-/** How formed the last emblem stays as the hero hands off to the project list */
-const LAST_FLOOR = 0.6;
 const GATHER = 0.35;
 const HOLD = 0.7;
 /** How far a shape turns over its chapter, radians */
@@ -115,6 +127,21 @@ const CHAPTER_TURN = 1;
 const SHAPE_TILT = 0.22;
 /** Mid-hold, where each shape stands in the pose it was built in */
 const POSE_AT = (GATHER + HOLD) / 2;
+
+/** How far the camera flies from one shape to the next, scene units */
+const FLIGHT = 5;
+/** Spans it takes the stage to scroll off the screen after the last chapter */
+const EXIT = 100 / CHAPTER_VH;
+/** Brightness of loose particles in the air: at rest, and what the flight adds */
+const AIR = { rest: 0.3, flight: 7 };
+/** Brightness of the landscape behind the headline */
+const GROUND_LIGHT = 1.6;
+/** Width of the progress rail's active tick (.rail-bar), px */
+const RAIL_WIDTH = 36;
+/** Room around a shape on wide screens, px */
+const SHAPE_GAP = 40;
+/** How much wider than its size a shape can look: parts near the visitor, and turning */
+const SHAPE_SWELL = 1.08;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 /** 0 below a, 1 above b, smooth in between */
@@ -128,6 +155,20 @@ function morph(u: number) {
   if (u < GATHER) return u / GATHER;
   if (u < HOLD) return 1;
   return 1 - (u - HOLD) / (1 - HOLD);
+}
+
+/** How visible a chapter's text is at local position u */
+const textShown = (u: number) =>
+  u < 0 || u > 1 ? 0 : ramp(0.08, 0.3, u) * (1 - ramp(0.7, 0.86, u));
+
+/**
+ * Where the camera is, counted in shapes: i while chapter i holds, and on its
+ * way from the end of one hold to the start of the next.
+ */
+function camera(s: number) {
+  const left = Math.floor(s - 1 - HOLD);
+  if (left < 0) return ramp(0.1, 1 + GATHER, s) - 1;
+  return left + ramp(1 + left + HOLD, 2 + left + GATHER, s);
 }
 
 export function Hero() {
@@ -175,12 +216,14 @@ export function Hero() {
     let introT = 0;
     /** 0 to 1: how much of the chaos brightness boost is in play */
     let boost = nameIntro ? 1 : 0;
-    /**
-     * 0 to 1: the field's brightness behind the opening text. The counter fades
-     * it to 0 as the name appears; scrolling towards the first chapter brings
-     * the particles back.
-     */
-    let openingField = 1;
+    /** 0 to 1: how far the opening's landscape has risen */
+    let risen = counterIntro ? 0 : 1;
+    /** The counter's digits are gone for good and the field prints in ASCII */
+    let printed = !counterIntro;
+    /** 0 to 1: dips while the counter's plain points turn into ASCII */
+    let dip = 1;
+    /** Top edge of the headline on screen, from 1 (top) to -1 (bottom) */
+    let headline = 0;
     /** The name opening's name has formed at least once */
     let nameFormed = false;
     /** Where the opening's cloud sits, in scene units, measured from its HTML twin */
@@ -214,7 +257,7 @@ export function Hero() {
       chapterRefs.current.forEach((el, i) => {
         if (!el) return;
         const u = s - (1 + i);
-        const o = u < 0 || u > 1 ? 0 : ramp(0.08, 0.3, u) * (1 - ramp(0.7, 0.86, u));
+        const o = textShown(u);
         el.style.opacity = String(o);
         el.style.transform = `translateY(${(1 - o) * (u < 0.5 ? 24 : -24)}px)`;
         el.style.pointerEvents = o > 0.5 ? "auto" : "none";
@@ -234,10 +277,8 @@ export function Hero() {
       // (text breaks up in ASCII). Once it has dissolved for good (the counter
       // after its fade-out, the name once formed and scrolled apart) the chaos
       // prints in ASCII like the chapters, all the way to the first emblem.
-      const introProgress = introT * (1 - ramp(0.02, 0.45, s));
-      const introShown = counterIntro
-        ? introT > 0 || openingField > 0
-        : nameIntro && (!nameFormed || introProgress > 0);
+      const introProgress = introT * (1 - ramp(0.02, NAME_GONE, s));
+      const introShown = counterIntro ? !printed : nameIntro && (!nameFormed || introProgress > 0);
       const naming = introShown && current < 0;
       const index = naming ? INTRO_EMBLEM : Math.max(0, current);
       if (index !== emblem) {
@@ -246,42 +287,57 @@ export function Hero() {
       }
 
       const u = current < 0 ? 0 : clamp01(s - (1 + current));
-      // The last emblem only loosens, never scatters fully: fully spread chaos
-      // falls below the first ASCII glyph and the screen would read as blank
-      // until the project list arrives.
-      const floor = current === chapters.length - 1 ? LAST_FLOOR : 0;
-      const progress = naming
-        ? introProgress
-        : current < 0
-          ? 0
-          : reduce
-            ? 1
-            : Math.max(floor, morph(u));
+      const isLast = current === chapters.length - 1;
+      const progress = naming ? introProgress : current < 0 ? 0 : reduce ? 1 : morph(u);
       field.setProgress(progress);
 
-      // Emblem on alternate sides on wide screens, above the text on narrow ones.
       const view = field.viewExtent();
-      const wide = window.innerWidth >= 1024;
       const side = index % 2 === 0 ? 1 : -1;
-      const above = narrowLayouts[index];
       const layout = naming
         ? introLayout
-        : wide
-          ? {
-              x: side * view.width * 0.46,
-              y: -0.05,
-              scale: Math.min(1.35, view.height * 0.72, view.width * 0.4),
-            }
-          : (above ?? {
-              x: 0,
-              y: view.height * 0.32,
-              scale: Math.min(1.35, view.width * 0.8, view.height * 0.5),
-            });
+        : (layouts[index] ?? {
+            x: 0,
+            y: view.height * 0.32,
+            scale: Math.min(1.35, view.width * 0.8, view.height * 0.5),
+          });
+      // Shapes stand one flight apart. The camera is right in front of one for
+      // its whole hold; before that it is still ahead, after that it goes by.
+      const at = reduce ? Math.max(0, current) : camera(s);
+      const travelling = Math.sin(Math.PI * (at - Math.floor(at)));
+      const rising = current < 0 || (current === 0 && u < GATHER);
+      const falling = isLast && u > HOLD;
+      // Bright particles would run through the chapter's text, so they give way to it.
+      const flying = travelling * (1 - textShown(u));
+      field.setAir(AIR.rest + AIR.flight * flying, at * FLIGHT, rising || falling ? 0 : flying);
       field.setLayout({
         ...layout,
+        z: naming ? 0 : (at - Math.max(0, current)) * FLIGHT,
         rotation: reduce || naming ? 0 : (u - POSE_AT) * side * -CHAPTER_TURN,
         tilt: naming ? 0 : SHAPE_TILT,
       });
+
+      // While a shape is complete no particle is loose, so the ground comes and goes unseen.
+      if (rising) {
+        const scrolled = ramp(0.3, 0.9, s);
+        field.setGround({
+          height: 0.35 + 0.65 * risen,
+          light: GROUND_LIGHT * (1 - 0.7 * ramp(1, 1.2, s)),
+          clear: headline + (-1.2 - headline) * scrolled,
+          peak: risen * (1 - ramp(0.9, 1 + GATHER, s)),
+          peakX: (layouts[0]?.x ?? 0) / view.width,
+        });
+      } else if (falling) {
+        const exit = clamp01((s - 1 - chapters.length) / EXIT);
+        field.setGround({
+          height: 1 - 0.8 * ramp(0, 0.8, exit),
+          light: GROUND_LIGHT * (1 - 0.7 * ramp(0, 0.8, exit)),
+          clear: -0.45,
+          peak: 0,
+          peakX: 0,
+        });
+      } else {
+        field.setGround(null);
+      }
 
       // "Drag to turn" sits under the first shape until it has been turned.
       const hint = hintRef.current;
@@ -298,28 +354,22 @@ export function Hero() {
         }
       }
 
-      // The field thins a little over the last chapter's drift, ready for the hand-off.
-      const last = s - chapters.length;
-      const behindOpening = current < 0 ? Math.max(openingField, ramp(0.5, 1, s)) : 1;
       // Under reduced motion each chapter is a still frame; it fades out and
       // the next fades in, so the emblems never swap in plain sight.
       const still = !reduce
         ? 1
         : current < 0
           ? 1 - ramp(0.85, 1, s)
-          : ramp(0, 0.15, u) * (current === chapters.length - 1 ? 1 : 1 - ramp(0.85, 1, u));
-      const opacity = (1 - 0.2 * ramp(0.75, 1, last)) * fieldIn * behindOpening * still;
-      // Spread-out chaos reads as faint specks, so the openings lift it while
-      // the particles flow freely, and ease back as a shape forms or settles.
-      // In ASCII, scattered particles mostly fall below the first glyph, so the
-      // stretch from the opening into the first chapter is lifted too, easing
-      // off as the first emblem gathers.
-      // The last emblem's loosening is lifted the same way, so it holds up
-      // all the way down to the project list.
-      const loosening = floor > 0 && u > HOLD ? (1 - progress) / (1 - floor) : 0;
-      const lift = naming
-        ? CHAOS_BOOST * boost * (1 - progress)
-        : ASCII_CHAOS_BOOST * Math.max(1 - ramp(0.9, 1.3, s), loosening);
+          : ramp(0, 0.15, u) * (isLast ? 1 : 1 - ramp(0.85, 1, u));
+      // The name's plain points turn into ASCII where it has come apart.
+      const nameDip =
+        nameIntro && nameFormed && current < 0
+          ? PRINT_DIP + (1 - PRINT_DIP) * ramp(0, 0.2, Math.abs(s - NAME_GONE))
+          : 1;
+      const opacity = fieldIn * dip * nameDip * still;
+      // Loose plain points read as faint specks, so the openings lift them, and
+      // ease back as a shape forms or settles.
+      const lift = naming ? PLAIN_BOOST * boost * (1 - progress) : 0;
       field.setOpacity(opacity * (1 + lift));
 
       // Sound follows the morph; a tone when an emblem locks into place.
@@ -327,7 +377,9 @@ export function Hero() {
       if (locked && (lastProgress < 0.999 || index !== lastEmblem)) sound.chime(index);
       lastProgress = progress;
       lastEmblem = index;
-      sound.update(progress, onScreen ? opacity : 0);
+      // The bed is silent behind the headline and comes in on the way to the first shape.
+      const heard = current < 0 && printed ? ramp(0.5, 1, s) : 1;
+      sound.update(progress, onScreen ? opacity * heard : 0);
     };
 
     /* The opening's cloud takes the place and size of its HTML twin's text. */
@@ -346,37 +398,66 @@ export function Hero() {
       };
     };
     /*
-      Narrow screens: each emblem fills the space between the top bar and its
-      chapter's text, whatever the text's length. Measured once per resize
-      (offsetTop ignores the fade's transform), never during scroll.
+      Where each shape stands, by the page's own layout, so that any shape that
+      fills its -1 to 1 box stays clear of what is around it. Wide screens: on
+      alternate sides, between the chapter's text and the edge of the screen or
+      the progress rail. Narrow ones: between the top bar and the text, whatever
+      the text's length. Measured once per resize (offsets ignore the fade's
+      transform), never during scroll.
     */
-    let narrowLayouts: { x: number; y: number; scale: number }[] = [];
-    const measureNarrow = () => {
-      narrowLayouts = [];
-      if (!field || window.innerWidth >= 1024) return;
-      const height = canvas.clientHeight;
+    let layouts: { x: number; y: number; scale: number }[] = [];
+    const measureLayouts = () => {
+      layouts = [];
+      if (!field) return;
+      const { clientWidth: width, clientHeight: height } = canvas;
       const view = field.viewExtent();
       const toScene = (px: number) => (px / height) * 2 * view.height;
-      const nav = parseFloat(getComputedStyle(document.documentElement).fontSize) * 4;
-      const gap = 24;
+      const root = getComputedStyle(document.documentElement);
+      const nav = parseFloat(root.fontSize) * 4;
+      const wide = window.innerWidth >= 1024;
+      const rail = tickRefs.current[0]?.closest("nav");
       chapterRefs.current.forEach((el, i) => {
         const parent = el?.offsetParent as HTMLElement | null;
         if (!el || !parent) return;
+        if (wide) {
+          const textLeft = parent.offsetLeft + el.offsetLeft;
+          const gutter = parseFloat(getComputedStyle(parent).paddingLeft);
+          const onRight = i % 2 === 0;
+          const left = onRight ? textLeft + el.offsetWidth + SHAPE_GAP : gutter;
+          const right = onRight
+            ? width - gutter - (rail ? RAIL_WIDTH + SHAPE_GAP : 0)
+            : textLeft - SHAPE_GAP;
+          layouts[i] = {
+            x: toScene((left + right) / 2) - view.width,
+            y: -0.05,
+            scale: Math.min(1.35, view.height * 0.72, toScene((right - left) / 2) / SHAPE_SWELL),
+          };
+          return;
+        }
+        const gap = 24;
         const top = nav + gap;
         const bottom = parent.offsetTop + el.offsetTop - gap;
         if (bottom - top < 80) return;
-        const half = Math.min((bottom - top) / 2, canvas.clientWidth * 0.4);
-        narrowLayouts[i] = {
+        const half = Math.min((bottom - top) / 2, width * 0.4);
+        layouts[i] = {
           x: 0,
           y: view.height - toScene((top + bottom) / 2),
           scale: Math.min(1.35, toScene(half)),
         };
       });
     };
+    /* The ground is kept dark from the headline down. */
+    const measureHeadline = () => {
+      const name = nameRef.current;
+      const opening = openingRef.current;
+      if (!name || !opening) return;
+      headline = 1 - (2 * (opening.offsetTop + name.offsetTop)) / canvas.clientHeight;
+    };
     /* The canvas changed size: everything placed in scene units is placed again. */
     const onFieldResize = () => {
       measureIntro();
-      measureNarrow();
+      measureLayouts();
+      measureHeadline();
       apply(spans);
     };
 
@@ -414,7 +495,11 @@ export function Hero() {
         const t = now - start;
         introT = 1 - ramp(DISSOLVE.start, DISSOLVE.end, t);
         boost = 1 - ramp(DISSOLVE.end, DISSOLVE.settle, t);
-        openingField = 1 - ramp(DISSOLVE.reveal, DISSOLVE.settle, t);
+        risen = ramp(DISSOLVE.end, DISSOLVE.settle, t);
+        printed = t >= DISSOLVE.print;
+        dip = printed
+          ? PRINT_DIP + (1 - PRINT_DIP) * ramp(DISSOLVE.print, DISSOLVE.bright, t)
+          : 1 - (1 - PRINT_DIP) * ramp(DISSOLVE.reveal, DISSOLVE.print, t);
         if (!revealed && t >= DISSOLVE.reveal) {
           revealed = true;
           reveal();
@@ -461,9 +546,9 @@ export function Hero() {
         sound.dissolve();
         dissolveCounter();
       } else {
-        // No field yet (or reduced motion): a plain fade, and the particles
-        // stay away until scrolling heads for the first chapter.
-        openingField = 0;
+        // No field yet (or reduced motion): a plain fade, then the landscape's own.
+        printed = true;
+        risen = 1;
         counterRef.current?.classList.add("is-done");
         reveal();
         fadeField();
@@ -573,14 +658,21 @@ export function Hero() {
     canvas.addEventListener("webglcontextlost", onContextLost);
 
     gsap.registerPlugin(ScrollTrigger);
+    /** One vh of the hero's scroll length, px */
+    let vhPx = (section.offsetHeight - sticky.offsetHeight) / TOTAL_VH;
+    const spansAt = (t: ScrollTrigger) => toSpans((t.progress * (t.end - t.start)) / vhPx);
     const trigger = ScrollTrigger.create({
       trigger: section,
       start: "top top",
-      end: "bottom bottom",
-      onUpdate: (self) => apply(toSpans(self.progress)),
-      onRefresh: (self) => apply(toSpans(self.progress)),
+      // On until the stage has scrolled off: the hand-off to the list needs that stretch.
+      end: "bottom top",
+      onUpdate: (self) => apply(spansAt(self)),
+      onRefresh: (self) => {
+        vhPx = (section.offsetHeight - sticky.offsetHeight) / TOTAL_VH;
+        apply(spansAt(self));
+      },
     });
-    apply(toSpans(trigger.progress));
+    apply(spansAt(trigger));
     // Started once the scroll position is known: a page that opens past the
     // opening (restored scroll) gets no button, whichever gate is set.
     if (!counterDone) {
@@ -676,7 +768,8 @@ export function Hero() {
       });
       field.setRunning(onScreen);
       // The constructor's first resize runs before `field` is assigned.
-      measureNarrow();
+      measureLayouts();
+      measureHeadline();
       emblem = -1;
       apply(spans);
       await clouds;

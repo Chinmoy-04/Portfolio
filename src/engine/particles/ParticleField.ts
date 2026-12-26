@@ -14,6 +14,7 @@ import {
   Points,
   Scene,
   ShaderMaterial,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from "three";
@@ -80,6 +81,8 @@ export type EmblemLayout = {
   /** Emblem centre in scene units; the view spans viewExtent() either side of 0 */
   x: number;
   y: number;
+  /** Towards the camera, scene units. 0 is where viewExtent() is measured. */
+  z: number;
   /** Half the emblem's longer side, in scene units */
   scale: number;
   /** Turn about the vertical axis, radians. Positive shows the shape's left side. */
@@ -88,12 +91,29 @@ export type EmblemLayout = {
   tilt: number;
 };
 
+/** The landscape loose particles lie on, behind the opening and the hand-off */
+export type Ground = {
+  /** Height of its ridges: 1 is hills, 0 is flat */
+  height: number;
+  /** Its brightness */
+  light: number;
+  /** Height on screen (-1 bottom to 1 top) below which it is kept dark, for text */
+  clear: number;
+  /** How much of the amber peak shows, 0 to 1, and where it stands from left (-1) to right (1) */
+  peak: number;
+  peakX: number;
+};
+
 const CAMERA_Z = 6;
 const BASE_OPACITY = 0.55;
 /** Point diameter in CSS px at the high tier, before perspective */
 const BASE_POINT_PX = 1.6;
 /** Point diameter on a solid, relative to the distance between its points */
 const SOLID_COVER = 1.75;
+/** The same for the ground, whose points are spread over the whole canvas */
+const GROUND_COVER = 1.35;
+/** Distance from the camera to the ground's amber peak */
+const PEAK_AT = 8;
 
 /** Lets the browser paint and handle input before the next piece of work. */
 const pause = () => new Promise((resolve) => setTimeout(resolve));
@@ -112,19 +132,21 @@ export class ParticleField {
   private monitor: FrameMonitor;
   private resizeObserver: ResizeObserver;
   private frame = 0;
-  private start = performance.now();
   private lastStats = 0;
   private drops = 0;
   private tier: Tier;
   private ascii: AsciiPass | null = null;
   /** ASCII settings as given, before the tier's cell scale */
   private asciiSettings: AsciiSettings | null = null;
+  /** Share of the ASCII pass's smoothing over time in use, 0 to 1 */
+  private smooth = 1;
   /** Something changed since the last frame (only consulted for still frames) */
   private dirty = true;
   private emblem = 0;
   /** Point size of solids, before the emblem's scale and the canvas's height */
   private solidSize = 1;
-  /** Canvas height, CSS px, as of the last resize */
+  /** Canvas size, CSS px, as of the last resize */
+  private width = 1;
   private height = 1;
   private rotation = 0;
   private tilt = 0;
@@ -156,14 +178,14 @@ export class ParticleField {
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     this.camera.position.z = CAMERA_Z;
 
-    // Chaos seeds fill a wide, shallow box around the emblem.
+    // Seeds fill a box from -1 to 1; the shader spreads them over the view.
     const rng = makeRng(7);
     const seeds = new Float32Array(this.capacity * 3);
     const rand = new Float32Array(this.capacity);
     for (let i = 0; i < this.capacity; i++) {
-      seeds[i * 3] = (rng() * 2 - 1) * 4.2;
-      seeds[i * 3 + 1] = (rng() * 2 - 1) * 2.4;
-      seeds[i * 3 + 2] = (rng() * 2 - 1) * 1.5;
+      seeds[i * 3] = rng() * 2 - 1;
+      seeds[i * 3 + 1] = rng() * 2 - 1;
+      seeds[i * 3 + 2] = rng() * 2 - 1;
       rand[i] = rng();
     }
     this.geometry.setAttribute("position", new BufferAttribute(seeds, 3));
@@ -201,6 +223,16 @@ export class ParticleField {
         uTurn: { value: new Matrix3() },
         uSolidSize: { value: 1 },
         uPush: { value: new Vector3() },
+        uSlope: { value: new Vector2(1, 1) },
+        uCameraZ: { value: CAMERA_Z },
+        uLoose: { value: 0.45 },
+        uTravel: { value: 0 },
+        uGround: { value: 0 },
+        uGroundHeight: { value: 1 },
+        uGroundLight: { value: 1 },
+        uGroundClear: { value: -2 },
+        uGroundSize: { value: 1 },
+        uPeak: { value: new Vector3(0, PEAK_AT, 0) },
         uDataMode: { value: 0 },
       },
     });
@@ -263,15 +295,46 @@ export class ParticleField {
   }
 
   /** Places the emblem. Missing fields keep their current value. */
-  setLayout({ x, y, scale, rotation, tilt }: Partial<EmblemLayout>) {
+  setLayout({ x, y, z, scale, rotation, tilt }: Partial<EmblemLayout>) {
     const u = this.material.uniforms;
     if (x !== undefined) u.uOffset.value.x = x;
     if (y !== undefined) u.uOffset.value.y = y;
+    if (z !== undefined) u.uOffset.value.z = z;
     if (scale !== undefined) u.uEmblemScale.value = scale;
     if (rotation !== undefined) this.rotation = rotation;
     if (tilt !== undefined) this.tilt = tilt;
     this.orient();
     this.dirty = true;
+  }
+
+  /**
+   * Loose particles: how bright they are in the air (0.45 is a faint speck), and
+   * how far the camera has travelled through them, in scene units. `flying`, 0
+   * to 1, is how much of the picture is particles passing by: smoothed over
+   * time like a still shape, they would cross their cells too fast to show.
+   */
+  setAir(light: number, travel: number, flying: number) {
+    this.material.uniforms.uLoose.value = light;
+    this.material.uniforms.uTravel.value = travel;
+    const smooth = 1 - 0.85 * flying;
+    if (smooth !== this.smooth) {
+      this.smooth = smooth;
+      if (this.ascii && this.asciiSettings)
+        this.ascii.setSettings(this.tierAscii(this.asciiSettings));
+    }
+    this.dirty = true;
+  }
+
+  /** Lays loose particles out as a landscape, or with null leaves them in the air. */
+  setGround(ground: Ground | null) {
+    const u = this.material.uniforms;
+    u.uGround.value = ground ? 1 : 0;
+    this.dirty = true;
+    if (!ground) return;
+    u.uGroundHeight.value = ground.height;
+    u.uGroundLight.value = ground.light;
+    u.uGroundClear.value = ground.clear;
+    u.uPeak.value.set(ground.peakX * PEAK_AT * u.uSlope.value.x, PEAK_AT, ground.peak);
   }
 
   /** Half the visible width and height at the emblem's depth, in scene units. */
@@ -352,7 +415,7 @@ export class ParticleField {
     const u = this.material.uniforms;
     // A shape beside the middle is seen a little from its inner side. Turned
     // back by that much, it shows the same view wherever it stands.
-    const aside = this.shaped ? Math.atan(u.uOffset.value.x / CAMERA_Z) : 0;
+    const aside = this.shaped ? Math.atan(u.uOffset.value.x / (CAMERA_Z - u.uOffset.value.z)) : 0;
     const e = new Euler(this.tilt + pitch, this.rotation + yaw - aside, 0, "XYZ");
     u.uTurn.value.setFromMatrix4(new Matrix4().makeRotationFromEuler(e));
     u.uSolidSize.value = this.solidSize * u.uEmblemScale.value * this.height;
@@ -362,7 +425,8 @@ export class ParticleField {
   private turnView() {
     const u = this.material.uniforms;
     const rect = (this.rect ??= this.options.canvas.getBoundingClientRect());
-    const px = rect.height / 2 / this.viewExtent().height;
+    const near = CAMERA_Z / (CAMERA_Z - u.uOffset.value.z);
+    const px = (rect.height / 2 / this.viewExtent().height) * near;
     return {
       x: rect.left + rect.width / 2 + u.uOffset.value.x * px,
       y: rect.top + rect.height / 2 - u.uOffset.value.y * px,
@@ -402,10 +466,15 @@ export class ParticleField {
     this.resize();
   }
 
-  /** ASCII settings with the cells scaled for the current tier. */
+  /** ASCII settings with the cells scaled for the current tier, and the smoothing in use. */
   private tierAscii(settings: AsciiSettings): AsciiSettings {
     const k = TIERS[this.tier].cellScale;
-    return { ...settings, cellWidth: settings.cellWidth * k, cellHeight: settings.cellHeight * k };
+    return {
+      ...settings,
+      cellWidth: settings.cellWidth * k,
+      cellHeight: settings.cellHeight * k,
+      smoothMs: settings.smoothMs * this.smooth,
+    };
   }
 
   private applyTier() {
@@ -428,7 +497,14 @@ export class ParticleField {
     // and the shape's size on screen: spacing in shape units, then to px.
     const pxPerUnit = 1 / (2 * CAMERA_Z * Math.tan((this.camera.fov * Math.PI) / 360));
     this.solidSize = (SOLID_COVER / Math.sqrt(count)) * pxPerUnit * CAMERA_Z * pointDpr;
+    this.sizeGround();
     this.orient();
+  }
+
+  /** The ground's points cover the canvas between them, whatever their number and its size. */
+  private sizeGround() {
+    const area = (this.width * this.height) / this.geometry.drawRange.count;
+    this.material.uniforms.uGroundSize.value = GROUND_COVER * Math.sqrt(area);
   }
 
   private resize() {
@@ -436,10 +512,14 @@ export class ParticleField {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (width === 0 || height === 0) return;
+    this.width = width;
     this.height = height;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    const view = this.viewExtent();
+    this.material.uniforms.uSlope.value.set(view.width / CAMERA_Z, view.height / CAMERA_Z);
+    this.sizeGround();
     this.ascii?.resize(width, height, this.renderer.getPixelRatio());
     this.orient();
     this.dirty = true;
@@ -466,7 +546,8 @@ export class ParticleField {
     this.dirty = false;
     const dt = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, 0.1) : 0;
     this.lastFrame = now;
-    if (!this.options.still) this.material.uniforms.uTime.value = (now - this.start) / 1000;
+    // Counted in frames of at most 0.1 s, so the field carries on after a stall instead of jumping.
+    if (!this.options.still) this.material.uniforms.uTime.value += dt;
     if (this.turn) this.applyTurn(this.turn, dt);
     if (this.printing) this.ascii!.render(this.scene, this.camera, dt);
     else this.renderer.render(this.scene, this.camera);
