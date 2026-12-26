@@ -18,9 +18,8 @@
     3. Drop `accentRegion` unless the emblem is an SVG.
     4. Run `npm run check:projects` (it also runs before every build).
 
-  `role`, `highlights`, `metrics`, `image`, `demo` and `paper` are optional:
-  delete the lines you do not need. Only real numbers go in `metrics`, and only
-  a real screenshot in `image` (save a PNG, JPG or WebP in src/content/screenshots/).
+  `role`, `highlights`, `metrics`, `demo` and `paper` are optional: delete the
+  lines you do not need. Only real numbers go in `metrics`.
 
   Template:
 
@@ -51,10 +50,6 @@
       repo: "https://github.com/Chinmoy-04/my-project",
       demo: "https://my-project.vercel.app",
       paper: "https://arxiv.org/abs/0000.00000",
-    },
-    image: {
-      file: "my-project.webp",
-      alt: "What the screenshot shows, in one sentence.",
     },
     hero: {
       emblem: { kind: "svg", src: "/emblems/my-project.svg" },
@@ -110,11 +105,6 @@ export type Project = {
   metrics?: Metric[];
   stack: string[];
   links: { repo?: string; demo?: string; paper?: string };
-  /**
-   * A real screenshot in src/content/screenshots/, shown in the open row. Never a
-   * mock-up. Its size is read from the file, and Next.js resizes it for each screen.
-   */
-  image?: { file: string; alt: string };
   /** Omit to keep a project out of the hero */
   hero?: {
     emblem: Emblem;
@@ -176,11 +166,6 @@ export const projects: Project[] = [
       demo: "https://subspacead.vercel.app",
       paper: "https://arxiv.org/abs/2602.23013",
     },
-    // Screenshot of subspacead.vercel.app/results, 26 Dec 2026.
-    image: {
-      file: "subspacead.webp",
-      alt: "SubspaceAD results page: a dot plot of the reproduction against the paper, image AUROC for MVTec-AD and VisA at 1, 2 and 4 shots.",
-    },
     hero: {
       emblem: { kind: "shape", id: "hex-nut" },
     },
@@ -199,11 +184,6 @@ export const projects: Project[] = [
     links: {
       repo: "https://github.com/Chinmoy-04/ShopCrew-PayPal",
       demo: "https://shopcrew.onrender.com",
-    },
-    // Screenshot of shopcrew.onrender.com/control (simulated shop data), 26 Dec 2026.
-    image: {
-      file: "shopcrew.webp",
-      alt: "ShopCrew control room: a grid of agent decisions with verdict, amount, confidence, and approve, reject and rollback buttons.",
     },
     hero: {
       emblem: { kind: "shape", id: "agent-graph" },
@@ -258,11 +238,6 @@ export const projects: Project[] = [
       "Three.js",
     ],
     links: { repo: "https://github.com/Chinmoy-04/paintops" },
-    // Frame of docs/demo.gif, shown in the repo README.
-    image: {
-      file: "paintops.webp",
-      alt: "PaintOps 3D paint shop view: car bodies on a line in front of booth 03, captioned: the same defect keeps coming back in Booth 03.",
-    },
     hero: {
       emblem: { kind: "shape", id: "spray-gun" },
     },
@@ -316,11 +291,6 @@ export const projects: Project[] = [
       repo: "https://github.com/Chinmoy-04/Rag-eval-engine",
       demo: "https://rag-eval-engine.vercel.app",
     },
-    // Screenshot of the Compare page on rag-eval-engine.vercel.app, 26 Dec 2026.
-    image: {
-      file: "rag-eval-engine.webp",
-      alt: "RAG Eval Engine compare page: a radar chart of faithfulness, relevancy, precision and recall for seven retrieval pipelines.",
-    },
     hero: {
       emblem: { kind: "shape", id: "score-radar" },
     },
@@ -373,11 +343,6 @@ export const projects: Project[] = [
       repo: "https://github.com/Chinmoy-04/lightrag-local",
       paper: "https://arxiv.org/abs/2410.05779",
     },
-    // Cropped from demo/brag.jpg, shown in the repo README.
-    image: {
-      file: "lightrag-local.webp",
-      alt: "LightRAG Local chat screen: retrieval mode buttons for naive, local, global and hybrid beside a list of example questions.",
-    },
     hero: {
       emblem: { kind: "shape", id: "knowledge-graph" },
     },
@@ -409,11 +374,6 @@ export const projects: Project[] = [
     links: {
       repo: "https://github.com/Chinmoy-04/German-air",
       demo: "https://german-air.vercel.app",
-    },
-    // Screenshot of german-air.vercel.app/explore, 26 Dec 2026.
-    image: {
-      file: "german-air.webp",
-      alt: "German Air dashboard: averages for NO2, PM10 and mortality above a 2019 to 2023 trend chart and a station type ring chart.",
     },
     hero: {
       emblem: { kind: "shape", id: "germany" },

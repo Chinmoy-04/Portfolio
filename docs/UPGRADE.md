@@ -30,8 +30,9 @@ The owner will add more projects. This is a requirement for every session, not a
 
 - One new entry in `src/content/projects.ts` is enough. The chapter, progress rail, scroll length, project row and `/work` all follow from it. No other file has to change.
 - No custom shape is needed. A chapter with only an SVG, or with `{ kind: "text" }`, still gets real depth, lighting and the same interaction by default. A hand-built shape is an optional extra: one file in `shapes/` and one line to register it.
-- Screenshot, comparable metrics, demo link and highlights are optional. A row without them looks finished, not empty.
+- Comparable metrics, demo link and highlights are optional. A row without them looks finished, not empty.
 - Nothing is hard-coded to seven or eight projects, or to a certain project's slug: not the layout, camera path, colours, sound or tests.
+- No project screenshots on the page: the owner does not want them (26 Dec 2026).
 - `npm run check:projects` explains in plain words what is wrong with an entry.
 - The template at the top of `projects.ts` stays correct and complete.
 
@@ -77,7 +78,7 @@ export const thing: Shape = (count) =>
 
 **Orientation and scale.** x right, y up, z towards the visitor. Use any units: `cloud()` centres the posed shape and scales it so the longer of its width and height spans -1 to 1, which is about 320 px from the centre on a 1440x900 screen and 155 px on a phone. Leave some depth: a shape much deeper than it is wide swings out of its place when it turns.
 
-**Pose.** `turn(yaw, tilt, roll)` is the view at mid-hold, the one that must read at a glance. Around it the hero turns the shape by `CHAPTER_TURN` over the chapter (about 22 degrees to each side during the hold) and always looks down on it by `SHAPE_TILT`, so do not add much tilt. Phones and desktop show the same view.
+**Pose.** `turn(yaw, tilt, roll)` is the view at mid-hold, the one that must read at a glance. Around it the hero turns the shape by `CHAPTER_TURN` over the chapter (about 10 degrees to each side during the hold) and always looks down on it by `SHAPE_TILT`, so do not add much tilt. Phones and desktop show the same view.
 
 **Helpers** on `Solid` (`shapes/solid.ts`), all sampled evenly by area:
 
@@ -119,7 +120,7 @@ Each session does only its own row, and ticks it here with the date and one or t
 | #   | Session                                                                                                | Main files                                                                                                   | Needs | Status |
 | --- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ----- | ------ |
 | 1   | 3D engine, interaction, and the SubspaceAD nut as the reference shape                                  | `src/engine/particles/`, `Hero.tsx`, `projects.ts` (`hero` blocks)                                           | –     | Done 26 Dec 2026. Shapes are lit solids with normals and real occlusion; the nut is real, six chapters use placeholders with depth, the bottle is ready but switched off. Lean, drag, push and breath work in every chapter, also for plain SVG and text emblems. Chapters draw about twice as fast (integrated GPU, 6.9 to 3.4 ms a frame for the nut at mid-hold), the opening about the same. On a cold start the field is ready at 0.7 s instead of 1.1 s. Load work at 4x CPU throttle rose from about 650 to 950 ms, spread over small tasks, with the longest one no longer than before; home page JavaScript is up 13 KB gzipped, engine included. |
-| 2   | Page below the hero: order, instant jump button, project rows                                          | `ProjectList.tsx`, `src/components/sections/`, `page.tsx`, `SmoothScroll.tsx`, `lib/scroll.ts`, `Cursor.tsx` | –     | Done 26 Dec 2026. "View projects" and `#p-` links jump at once; order is Projects, Stack, About, Contact; open rows show real screenshots (6 of 8 projects) and comparison lines, both optional fields in `projects.ts`; layout shift 0, also on deep links. Checked with two made-up projects, since removed. The quiet field now starts with the page, so it is there when a jump lands. |
+| 2   | Page below the hero: order, instant jump button, project rows                                          | `ProjectList.tsx`, `src/components/sections/`, `page.tsx`, `SmoothScroll.tsx`, `lib/scroll.ts`, `Cursor.tsx` | –     | Done 26 Dec 2026. "View projects" and `#p-` links jump at once; order is Projects, Stack, About, Contact; open rows show comparison lines, an optional field in `projects.ts` (the screenshots it also added were removed at the owner's request); layout shift 0, also on deep links. Checked with two made-up projects, since removed. The quiet field now starts with the page, so it is there when a jump lands. |
 | 3   | Shapes A: ShopCrew, PaintOps, RAG Eval Engine, LightRAG                                                | their own files in `shapes/`                                                                                 | 1     |        |
 | 4   | Shapes B: Air Gesture, German Air, Bottle Inspection                                                   | their own files in `shapes/`                                                                                 | 1     |        |
 | 5   | Opening and camera: living field behind the name, camera travel between chapters, hand-off to the list | `Hero.tsx`, `ParticleField.ts`                                                                               | 1     |        |

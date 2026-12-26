@@ -33,13 +33,6 @@ for (const p of projects) {
   if (seen.has(p.slug)) errors.push(`${at}: slug is used by more than one project`);
   seen.add(p.slug);
 
-  if (p.image) {
-    const { file, alt } = p.image;
-    if (!alt?.trim()) errors.push(`${at}: image needs an alt text that says what it shows`);
-    if (!existsSync(join(root, "src/content/screenshots", file)))
-      errors.push(`${at}: image ${file} not found (expected src/content/screenshots/${file})`);
-  }
-
   for (const { label, value, compare } of p.metrics ?? []) {
     if (!compare) continue;
     const [min, max] = compare.scale;
