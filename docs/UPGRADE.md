@@ -14,7 +14,7 @@ Where the two disagree, this file wins.
 - A button that is always at the top and goes to the project section **immediately**.
 - Chapters are **not** small demos. That was judged too heavy. They are good 3D objects you can turn and touch.
 - "Level 3" (chapters as demos) and "level 4" (one continuous world) are wanted later, as **previews to look at**. They do not go into the home page.
-- Work is split into small sessions. No pull requests: push to `main`.
+- Work is split into small sessions. No pull requests: push to `main`, but only after the owner has checked the result locally and said yes.
 
 ## What must not change
 
@@ -135,7 +135,8 @@ The `/lab` pages are unlisted: `noindex`, out of the sitemap, blocked in `robots
 ## Rules for every session
 
 - Before each push: `npm run lint`, `npm run build` and `npm test` pass, and you have looked at the result in a real browser at desktop and phone size.
-- Push with `git fetch`, `git rebase origin/main`, checks again if anything came in, then `git push origin HEAD:main`. Never force-push. Every push to `main` goes live on Vercel, so never push something half-finished.
+- **The owner checks locally first.** When the work is done, do not push. Leave a local server running, give the owner the address and a short list of what to look at, and wait for a clear yes. Each push needs its own yes.
+- Then push with `git fetch`, `git rebase origin/main`, checks again if anything came in, then `git push origin HEAD:main`. Never force-push. Every push to `main` goes live on Vercel, so never push something half-finished.
 - No pull requests.
 - Commit messages describe the change and carry no co-author or tool attribution lines.
 - Sessions run side by side in their own checkouts. Use your own port for dev servers and tests (`PORT=310<session number> npm test`), so you never test another checkout.
