@@ -92,7 +92,7 @@ function makeTarget(cols: number, rows: number) {
 
 export class PointerField {
   private targets: [WebGLRenderTarget, WebGLRenderTarget];
-  private material: ShaderMaterial;
+  readonly material: ShaderMaterial;
   private quad: FullScreenQuad;
   private dpr = 1;
   private pointer: { x: number; y: number } | null = null;

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type Emblem, heroProjects, type Project } from "@/content/projects";
 import { type AsciiSettings, DEFAULT_ASCII } from "@/engine/ascii/AsciiPass";
 import type { ParticleField, ParticleStats } from "@/engine/particles/ParticleField";
+import { type ShapeId, shapes } from "@/engine/particles/shapes";
 
 /*
   Alternative emblems per project slug, kept so a project can switch later.
@@ -14,18 +15,37 @@ import type { ParticleField, ParticleStats } from "@/engine/particles/ParticleFi
 const GENERATOR_OPTIONS: Record<string, string[]> = {
   "rag-eval-engine": ["score-gauge"],
   "air-gesture-controller": ["hand-skeleton"],
+  shopcrew: ["agent-graph"],
+  "lightrag-local": ["knowledge-graph"],
 };
 
-type Choice = { id: string; label: string; project: Project; emblem: Emblem };
+type Choice = {
+  id: string;
+  label: string;
+  project: Pick<Project, "name" | "hero">;
+  emblem: Emblem;
+};
+type Group = { name: string; choices: Choice[] };
+
+/* Every shape by its id, also those whose project has no chapter yet. */
+const shapeGroup: Group = {
+  name: "Shapes",
+  choices: (Object.keys(shapes) as ShapeId[]).map((id) => ({
+    id,
+    label: "Shape",
+    project: { name: id },
+    emblem: { kind: "shape", id },
+  })),
+};
 
 /** SVG option names per project slug */
 export type SvgOptions = Record<string, string[]>;
 
-const buildGroups = (svgOptions: SvgOptions): { project: Project; choices: Choice[] }[] =>
-  heroProjects.map((project) => ({
-    project,
+const buildGroups = (svgOptions: SvgOptions): Group[] => [
+  shapeGroup,
+  ...heroProjects.map((project) => ({
+    name: project.name,
     choices: [
-      { id: `${project.slug}:current`, label: "Current", project, emblem: project.hero!.emblem },
       ...(svgOptions[project.slug] ?? []).map((option) => ({
         id: `${project.slug}:${option}`,
         label: `Option: ${option}`,
@@ -38,9 +58,15 @@ const buildGroups = (svgOptions: SvgOptions): { project: Project; choices: Choic
         project,
         emblem: { kind: "generator", id } as Emblem,
       })),
-      { id: `${project.slug}:text`, label: "Text fallback", project, emblem: { kind: "text" } },
+      {
+        id: `${project.slug}:text`,
+        label: "Text fallback",
+        project,
+        emblem: { kind: "text" } as Emblem,
+      },
     ],
-  }));
+  })),
+];
 
 type NumberKey = {
   [K in keyof AsciiSettings]: AsciiSettings[K] extends number ? K : never;
@@ -81,13 +107,17 @@ const CHARSETS: { label: string; chars: string }[] = [
 /*
   Phase 3 and 4 checkpoint: scrub one emblem between chaos and order, print it
   through the ASCII pass, and tune the look. Add ?tier=high|mid|low to force a
-  quality tier. The three.js engine is imported on demand, so it lands in its
-  own chunk.
+  quality tier, ?shape=<id> to open one shape, fully formed, and ?turn=<degrees>
+  to see it from the side, as the scroll turns it. Drag to turn it by hand.
+  The three.js engine is imported on demand, so it lands in its own chunk.
 */
 export function ParticleDebug({ svgOptions }: { svgOptions: SvgOptions }) {
   const groups = useMemo(() => buildGroups(svgOptions), [svgOptions]);
   const choices = useMemo(() => groups.flatMap((g) => g.choices), [groups]);
+  const mainRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const turnRef = useRef(0);
+  const [turn, setTurn] = useState(0);
   const fieldRef = useRef<ParticleField | null>(null);
   const progressRef = useRef(0);
   const [progress, setProgress] = useState(0);
@@ -102,6 +132,20 @@ export function ParticleDebug({ svgOptions }: { svgOptions: SvgOptions }) {
   const [asciiOn, setAsciiOn] = useState(true);
   const [ascii, setAscii] = useState<AsciiSettings>(DEFAULT_ASCII);
   const asciiRef = useRef<AsciiSettings | null>(DEFAULT_ASCII);
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const shape = query.get("shape");
+    if (!shape || !choices.some((c) => c.id === shape)) return;
+    // The page is static, so the address is only known here.
+    turnRef.current = Number(query.get("turn")) || 0;
+    progressRef.current = 1;
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setEmblemId(shape);
+    setTurn(turnRef.current);
+    setProgress(1);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [choices]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -140,10 +184,12 @@ export function ParticleDebug({ svgOptions }: { svgOptions: SvgOptions }) {
         accent: css.getPropertyValue("--accent").trim(),
         onStats: setStats,
         ascii: asciiRef.current ?? undefined,
-        asciiEmblems: [emblem.kind !== "text"],
         asciiFont: mono,
         pointer: finePointer && !reduced,
+        stage: reduced ? undefined : (mainRef.current ?? undefined),
       });
+      // The same view from a little above as in the hero.
+      field.setLayout({ rotation: (turnRef.current * Math.PI) / 180, tilt: 0.22 });
       field.setProgress(progressRef.current);
       fieldRef.current = field;
     })().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
@@ -178,7 +224,7 @@ export function ParticleDebug({ svgOptions }: { svgOptions: SvgOptions }) {
   };
 
   return (
-    <main className="fixed inset-0 overflow-hidden">
+    <main ref={mainRef} className="fixed inset-0 overflow-hidden">
       <canvas
         ref={canvasRef}
         aria-hidden="true"
@@ -201,9 +247,6 @@ export function ParticleDebug({ svgOptions }: { svgOptions: SvgOptions }) {
           />
           ASCII pass
         </label>
-        {choice.emblem.kind === "text" && (
-          <p className="mt-2">Text emblems always print as points.</p>
-        )}
 
         <fieldset disabled={!asciiOn} className="mt-3 space-y-2 disabled:opacity-40">
           <label className="block">
@@ -281,7 +324,7 @@ export function ParticleDebug({ svgOptions }: { svgOptions: SvgOptions }) {
               className="border-line bg-bg text-text border px-2 py-1"
             >
               {groups.map((g) => (
-                <optgroup key={g.project.slug} label={g.project.name}>
+                <optgroup key={g.name} label={g.name}>
                   {g.choices.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.project.name}: {c.label}
@@ -307,6 +350,22 @@ export function ParticleDebug({ svgOptions }: { svgOptions: SvgOptions }) {
               Next
             </button>
           </span>
+          <label className="flex items-center gap-2">
+            Turn
+            <input
+              type="range"
+              min={-180}
+              max={180}
+              value={turn}
+              onChange={(e) => {
+                turnRef.current = Number(e.target.value);
+                setTurn(turnRef.current);
+                fieldRef.current?.setLayout({ rotation: (turnRef.current * Math.PI) / 180 });
+              }}
+              className="accent-accent"
+            />
+            {turn}°
+          </label>
           <span>progress {progress.toFixed(3)}</span>
           {stats && (
             <>

@@ -42,7 +42,7 @@ Session 6 proves it: add a made-up ninth and tenth project (one text, one SVG) u
 One canvas, one `Points` object, the same morph and ASCII pass. What changes is the data and the shading:
 
 - **Shapes are true 3D surfaces**, built in code. No model files. Each has its own file in `src/engine/particles/shapes/`, and returns points, accent flags and surface normals. Points come out in random order, so any prefix is an even subsample.
-- **Lighting in the particle shader.** Normals give a key light, a rim and dimmed far sides, so a solid reads as solid in ASCII. Brightness feeds the ASCII ramp as it does today.
+- **Lighting in the particle shader.** Normals give a key light, a gloss and a rim. Brightness feeds the ASCII ramp as it does today. As a solid forms, its points grow into small opaque discs, and the ASCII pass's scene target has a depth buffer, so near parts hide far ones. It is still one draw and no extra pass. Points that only add up, as before, let the nut's bore shine through its face.
 - **Interaction, the same in every chapter:** the shape leans towards the pointer; dragging turns it with some inertia; then it eases back to its scroll-driven pose. Points near the pointer are pushed aside and spring back. On touch, only a sideways drag turns it, so vertical scrolling always works.
 - **Quiet life:** at most one small idle movement per shape, done in the shared shader. No simulation, no extra render passes, no per-chapter libraries.
 - Reduced motion: still frames, no lean, no idle movement.
@@ -62,6 +62,48 @@ One canvas, one `Points` object, the same morph and ASCII pass. What changes is 
 
 German Air's column heights must come from real data or be equal; do not make up a pattern that looks like data.
 
+## How to write a shape
+
+A shape is one file in `src/engine/particles/shapes/` that exports a `Shape`: a function from a point count to a cloud. `hexNut.ts` is the reference. All eight are already registered in `shapes/index.ts` and named in `projects.ts`, so replacing a placeholder means editing its own file only.
+
+```ts
+export const thing: Shape = (count) =>
+  new Solid()
+    .sphere([0, 1, 0], 0.3, { accent: true, breath: 0.03 })
+    .tube([0, -1, 0], [0, 1, 0], 0.05)
+    .turn(-0.3, 0.1)
+    .cloud(count);
+```
+
+**Orientation and scale.** x right, y up, z towards the visitor. Use any units: `cloud()` centres the posed shape and scales it so the longer of its width and height spans -1 to 1, which is about 320 px from the centre on a 1440x900 screen and 155 px on a phone. Leave some depth: a shape much deeper than it is wide swings out of its place when it turns.
+
+**Pose.** `turn(yaw, tilt, roll)` is the view at mid-hold, the one that must read at a glance. Around it the hero turns the shape by `CHAPTER_TURN` over the chapter (about 22 degrees to each side during the hold) and always looks down on it by `SHAPE_TILT`, so do not add much tilt. Phones and desktop show the same view.
+
+**Helpers** on `Solid` (`shapes/solid.ts`), all sampled evenly by area:
+
+| Call | Gives |
+| --- | --- |
+| `sphere(centre, r)` | Ball, or an ellipsoid with `[rx, ry, rz]` |
+| `tube(a, b, ra, rb?)` | Round bar, tapered if `rb` differs. The ends are open: cap them with spheres |
+| `lathe([[r, y], ...])` | Turned body about the vertical axis, bottom to top. Sharp corners get an edge |
+| `extrude(outline, z0, z1, finish?, holes?)` | 2D outline with depth, edges included |
+| `sheet((u, v) => point, nu, nv)` | Any smooth surface. The normal is du x dv; `{ flip: true }` turns it round |
+| `polygon(points)`, `quad`, `tri` | Flat faces, anticlockwise seen from outside |
+| `edge(a, b, normal)` | Extra bright points along a sharp edge, for a crisp silhouette |
+
+**Finish**, the last options object of each call:
+
+- `accent`: amber, `true` or a test on the point (in your own units, before `turn`). One thing per shape.
+- `breath`: the shape's one idle movement. These points swell along their normal by this much and glow with it. Around 0.02 to 0.05.
+- `tone`: brightness of the surface, 0 to 1.9. Darken places light does not reach; the nut's thread is only readable because its grooves are dark.
+- `density`: points per area. Raise it where detail is small. The total stays the same, so the rest gets coarser.
+
+**Limits.** 40,000 points cover a nut with cells to spare, but a phone has 6,000 and cells of 6x9 px: details under about 15 px vanish there. A surface facing away from the visitor is dropped, so thin sheets need both sides. Keep the patch count under about 20,000 and build without `await` where you can; each shape is built in its own task at load.
+
+**Preview.** `npm run dev -- -p <port>`, then `/debug/particles?shape=<id>&turn=30`. It opens fully formed; drag it, or use the Turn slider, which does what scrolling does. Add `&tier=low` for the phone's point count. Shapes not in the hero are listed too. Judge it in ASCII, and in a visible window: a hidden browser pane draws too few frames.
+
+**No shape needed.** An `svg`, `generator` or `text` emblem gets a front, a back and side walls by itself (`emblem.ts`), so it is lit and turns like the rest. `depth` on an `svg` emblem sets how thick. The placeholders call `sampleSvg` and `sampleGenerator` with `{ solid: true, depth }` for the same result. Only the openings' text stays flat.
+
 ## Budgets
 
 - Hero no slower than before on the same machine. Measure before and after with the same script.
@@ -76,7 +118,7 @@ Each session does only its own row, and ticks it here with the date and one or t
 
 | #   | Session                                                                                                | Main files                                                                                                   | Needs | Status |
 | --- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ----- | ------ |
-| 1   | 3D engine, interaction, and the SubspaceAD nut as the reference shape                                  | `src/engine/particles/`, `Hero.tsx`, `projects.ts` (`hero` blocks)                                           | –     |        |
+| 1   | 3D engine, interaction, and the SubspaceAD nut as the reference shape                                  | `src/engine/particles/`, `Hero.tsx`, `projects.ts` (`hero` blocks)                                           | –     | Done 26 Dec 2026. Shapes are lit solids with normals and real occlusion; the nut is real, six chapters use placeholders with depth, the bottle is ready but switched off. Lean, drag, push and breath work in every chapter, also for plain SVG and text emblems. Chapters draw about twice as fast (integrated GPU, 6.9 to 3.4 ms a frame for the nut at mid-hold), the opening about the same. On a cold start the field is ready at 0.7 s instead of 1.1 s. Load work at 4x CPU throttle rose from about 650 to 950 ms, spread over small tasks, with the longest one no longer than before; home page JavaScript is up 13 KB gzipped, engine included. |
 | 2   | Page below the hero: order, instant jump button, project rows                                          | `ProjectList.tsx`, `src/components/sections/`, `page.tsx`, `SmoothScroll.tsx`, `lib/scroll.ts`, `Cursor.tsx` | –     | Done 26 Dec 2026. "View projects" and `#p-` links jump at once; order is Projects, Stack, About, Contact; open rows show real screenshots (6 of 8 projects) and comparison lines, both optional fields in `projects.ts`; layout shift 0, also on deep links. Checked with two made-up projects, since removed. |
 | 3   | Shapes A: ShopCrew, PaintOps, RAG Eval Engine, LightRAG                                                | their own files in `shapes/`                                                                                 | 1     |        |
 | 4   | Shapes B: Air Gesture, German Air, Bottle Inspection                                                   | their own files in `shapes/`                                                                                 | 1     |        |

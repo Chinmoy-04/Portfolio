@@ -6,7 +6,9 @@ import {
   LinearSRGBColorSpace,
   NearestFilter,
   NoBlending,
-  type Scene,
+  Mesh,
+  PlaneGeometry,
+  Scene,
   ShaderMaterial,
   WebGLRenderTarget,
   type WebGLRenderer,
@@ -83,7 +85,8 @@ function cellTarget() {
 
 export class AsciiPass {
   private settings: AsciiSettings;
-  private sceneTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
+  /** Its depth buffer is what lets a solid shape hide its own far side */
+  private sceneTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
   /** [current, previous], swapped every frame */
   private cells: [WebGLRenderTarget, WebGLRenderTarget] = [cellTarget(), cellTarget()];
   private pointer: PointerField;
@@ -169,18 +172,25 @@ export class AsciiPass {
   }
 
   /*
-    Compiles the scene's shaders as drawn into this pass's target. three.js
-    builds a separate shader variant for render targets, so compiling for the
-    canvas alone does not cover it.
+    Compiles the scene's shaders as drawn into this pass's target, and the
+    pass's own. three.js builds a separate shader variant for render targets,
+    so compiling for the canvas alone does not cover it.
   */
   compile(scene: Scene, camera: Camera) {
     const r = this.renderer;
     const previous = r.getRenderTarget();
     r.setRenderTarget(this.sceneTarget);
     // compileAsync starts compiling synchronously, so the target can be restored at once.
-    const done = r.compileAsync(scene, camera);
+    // The same attributes as FullScreenQuad's triangle, or three.js would build
+    // yet another variant for the real thing.
+    const plane = new PlaneGeometry(2, 2).deleteAttribute("normal");
+    const offscreen = new Scene();
+    offscreen.add(new Mesh(plane, this.cellMaterial), new Mesh(plane, this.pointer.material));
+    const done = [r.compileAsync(scene, camera), r.compileAsync(offscreen, camera)];
+    r.setRenderTarget(null);
+    done.push(r.compileAsync(new Mesh(plane, this.postMaterial), camera));
     r.setRenderTarget(previous);
-    return done;
+    return Promise.all(done);
   }
 
   render(scene: Scene, camera: Camera, dt: number) {

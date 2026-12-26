@@ -53,6 +53,9 @@ void main() {
     }
   }
   s /= 16.0;
+  // Alpha is how much of the cell a solid shape covers. A mostly covered cell
+  // counts as full, which closes pinholes between points and keeps edges crisp.
+  s.rgb /= mix(1.0, s.a, smoothstep(0.1, 0.4, s.a));
 
   float lum = mix(prev.r, 1.0 - exp(-s.r * uGain), uBlend);
   float accent = mix(prev.g, s.g / max(s.r, 1e-4), uBlend);

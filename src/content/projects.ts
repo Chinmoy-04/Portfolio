@@ -9,7 +9,8 @@
     2. For a hero chapter, keep the `hero` block; delete it to list the
        project only. `{ kind: "text" }` needs no artwork: the particles form
        the project's name.
-    3. For a custom emblem, copy public/emblems/_template.svg to
+    3. For a solid 3D shape, see "How to write a shape" in docs/UPGRADE.md.
+       For a flat drawing, copy public/emblems/_template.svg to
        public/emblems/<slug>.svg, draw it, and point `src` at it.
     4. Run `npm run check:projects` (it also runs before every build).
 
@@ -59,10 +60,14 @@
 */
 
 import type { GeneratorId } from "@/engine/particles/generators";
+import type { ShapeId } from "@/engine/particles/shapes";
 
 export type ProjectDomain = "agents" | "vision" | "rag" | "data";
 
+/** Every kind gets depth, light and the same interaction */
 export type Emblem =
+  /** A solid 3D shape built in code, in src/engine/particles/shapes/ */
+  | { kind: "shape"; id: ShapeId }
   | { kind: "svg"; src: string; depth?: number }
   | { kind: "glb"; src: string }
   | { kind: "generator"; id: GeneratorId }
@@ -109,7 +114,7 @@ export type Project = {
   /** Omit to keep a project out of the hero */
   hero?: {
     emblem: Emblem;
-    /** Which part of the emblem glows in the accent colour */
+    /** For SVG emblems: the id of the part that glows in the accent colour */
     accentRegion?: string;
   };
 };
@@ -173,8 +178,7 @@ export const projects: Project[] = [
       alt: "SubspaceAD results page: a dot plot of the reproduction against the paper, image AUROC for MVTec-AD and VisA at 1, 2 and 4 shots.",
     },
     hero: {
-      emblem: { kind: "svg", src: "/emblems/subspacead.svg" },
-      accentRegion: "anomaly",
+      emblem: { kind: "shape", id: "hex-nut" },
     },
   },
   {
@@ -198,8 +202,7 @@ export const projects: Project[] = [
       alt: "ShopCrew control room: a grid of agent decisions with verdict, amount, confidence, and approve, reject and rollback buttons.",
     },
     hero: {
-      emblem: { kind: "generator", id: "agent-graph" },
-      accentRegion: "pending-node",
+      emblem: { kind: "shape", id: "agent-graph" },
     },
   },
   {
@@ -257,8 +260,7 @@ export const projects: Project[] = [
       alt: "PaintOps 3D paint shop view: car bodies on a line in front of booth 03, captioned: the same defect keeps coming back in Booth 03.",
     },
     hero: {
-      emblem: { kind: "svg", src: "/emblems/options/paintops-spray.svg" },
-      accentRegion: "defect",
+      emblem: { kind: "shape", id: "spray-gun" },
     },
   },
   {
@@ -316,8 +318,7 @@ export const projects: Project[] = [
       alt: "RAG Eval Engine compare page: a radar chart of faithfulness, relevancy, precision and recall for seven retrieval pipelines.",
     },
     hero: {
-      emblem: { kind: "generator", id: "score-radar" },
-      accentRegion: "scores",
+      emblem: { kind: "shape", id: "score-radar" },
     },
   },
   {
@@ -339,8 +340,7 @@ export const projects: Project[] = [
     stack: ["Python", "Ultralytics YOLO11n", "Sony IMX500", "Raspberry Pi 5"],
     links: { repo: "https://github.com/Chinmoy-04/air-gesture-controller" },
     hero: {
-      emblem: { kind: "svg", src: "/emblems/options/air-gesture-controller-palm.svg" },
-      accentRegion: "fingertips",
+      emblem: { kind: "shape", id: "open-hand" },
     },
   },
   {
@@ -375,8 +375,7 @@ export const projects: Project[] = [
       alt: "LightRAG Local chat screen: retrieval mode buttons for naive, local, global and hybrid beside a list of example questions.",
     },
     hero: {
-      emblem: { kind: "generator", id: "knowledge-graph" },
-      accentRegion: "hub",
+      emblem: { kind: "shape", id: "knowledge-graph" },
     },
   },
   {
@@ -413,8 +412,7 @@ export const projects: Project[] = [
       alt: "German Air dashboard: averages for NO2, PM10 and mortality above a 2019 to 2023 trend chart and a station type ring chart.",
     },
     hero: {
-      emblem: { kind: "svg", src: "/emblems/options/german-air-hexbin.svg" },
-      accentRegion: "states",
+      emblem: { kind: "shape", id: "germany" },
     },
   },
   {
@@ -434,6 +432,8 @@ export const projects: Project[] = [
     // The repo ships code only; no leaderboard or validation scores are published.
     stack: ["Python", "PyTorch", "timm", "ConvNeXt", "EfficientNetV2", "ONNX", "Ultralytics YOLO"],
     links: { repo: "https://github.com/Chinmoy-04/Industrial-Bottle-Inspection-System-Binary-" },
+    // To switch its chapter on, uncomment this once shapes/bottle.ts is real:
+    // hero: { emblem: { kind: "shape", id: "bottle" } },
   },
 ];
 

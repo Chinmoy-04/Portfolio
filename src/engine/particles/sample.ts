@@ -2,16 +2,22 @@
   Emblem sampling: turns an emblem into a point cloud of exactly `count`
   points (docs/PLAN.md, section 7.1).
 
-  A cloud is a Float32Array of `count * 4` numbers: x, y, z, accent.
-  x and y are centred and scaled so the longer side spans -1 to 1, y up.
-  accent is 1 for points inside the emblem's accent region, else 0.
+  `points` holds four numbers per point:
+    x, y, z     centred and scaled so the longer side spans -1 to 1, y up
+    accent      1 for points inside the emblem's accent region, else 0. Solids
+                add (tone - 1) / 4 to it: a point's own brightness, 0 to under 2.
+  `normals`, only for solids, holds four more:
+    nx, ny, nz  surface normal, pointing out of the solid. Its length is how
+                much surface the points share: sqrt(area).
+    breath      how far the point moves along its normal as it breathes
+  Clouds without normals (flat emblems, text) print without shading.
 
   Points come out in random order, so any prefix of a cloud is an even
   subsample of the whole shape. The engine relies on this to drop particles
   for a lower quality tier without sampling again.
 */
 
-export type Cloud = Float32Array;
+export type Cloud = { points: Float32Array; normals?: Float32Array };
 
 export type Rng = () => number;
 
@@ -27,9 +33,11 @@ export function makeRng(seed = 1): Rng {
   };
 }
 
-type RasterOptions = {
+export type RasterOptions = {
   /** Half the thickness given to the flat shape, in the same units as x and y */
   depth?: number;
+  /** Give the drawing a front, a back and side walls with normals, `depth` to each side */
+  solid?: boolean;
   /** Share of points placed on the outline, for crisp silhouettes */
   edgeShare?: number;
   seed?: number;
@@ -43,7 +51,7 @@ export function sampleRaster(
   shape: ImageData,
   accent: ImageData | null,
   count: number,
-  { depth = 0.08, edgeShare = 0.35, seed = 1 }: RasterOptions = {},
+  { depth = 0.08, solid = false, edgeShare = 0.35, seed = 1 }: RasterOptions = {},
 ): Cloud {
   const { width: w, height: h, data } = shape;
   const inside = (x: number, y: number) =>
@@ -77,20 +85,81 @@ export function sampleRaster(
   const half = Math.max(maxX - minX + 1, maxY - minY + 1) / 2;
 
   const rng = makeRng(seed);
-  const out = new Float32Array(count * 4);
+  const points = new Float32Array(count * 4);
+  const normals = solid ? new Float32Array(count * 4) : undefined;
+
+  // Solids: front and back by area, walls by the outline's length, rims on top.
+  const walls = (edge.length * 2 * depth) / half;
+  const caps = (fill.length * 2) / half ** 2;
+  const spread = Math.sqrt(walls + caps);
+  const wallShare = walls / (walls + caps);
+  // Out of the drawing at each outline pixel: away from the filled ones around it.
+  const out = solid ? new Float32Array(edge.length * 2) : null;
+  if (out) {
+    edge.forEach((i, e) => {
+      const px = i % w;
+      const py = (i - px) / w;
+      let nx = 0;
+      let ny = 0;
+      for (let dy = -3; dy <= 3; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          if (inside(px + dx, py + dy)) continue;
+          nx += dx;
+          ny -= dy;
+        }
+      }
+      const l = Math.hypot(nx, ny) || 1;
+      out[e * 2] = nx / l;
+      out[e * 2 + 1] = ny / l;
+    });
+  }
+
+  // The two faces follow an even sequence (as in shapes/solid.ts), skipping
+  // what is not filled, so few points close them without closing thin gaps.
+  const steps = [Math.floor(rng() * 1000), Math.floor(rng() * 1000)];
+  const spanX = maxX - minX + 1;
+  const spanY = maxY - minY + 1;
+
   for (let n = 0; n < count; n++) {
-    const pool = edge.length > 0 && rng() < edgeShare ? edge : fill;
-    const i = pool[Math.floor(rng() * pool.length)];
+    const rim = solid && rng() < 0.12;
+    const wall = solid && !rim && rng() < wallShare;
+    const onEdge = solid ? rim || wall : edge.length > 0 && rng() < edgeShare;
+    const pool = onEdge ? edge : fill;
+    const at = Math.floor(rng() * pool.length);
+    const i = pool[at];
     const px = i % w;
     const py = (i - px) / w;
-    const isAccent = accent ? accent.data[i * 4 + 3] > 127 : false;
+    const o = n * 4;
 
-    out[n * 4] = (px + rng() - cx) / half;
-    out[n * 4 + 1] = -(py + rng() - cy) / half;
-    out[n * 4 + 2] = (rng() * 2 - 1) * depth;
-    out[n * 4 + 3] = isAccent ? 1 : 0;
+    points[o] = (px + rng() - cx) / half;
+    points[o + 1] = -(py + rng() - cy) / half;
+    points[o + 2] = (rng() * 2 - 1) * depth;
+    points[o + 3] = accent && accent.data[i * 4 + 3] > 127 ? 1 : 0;
+
+    if (!normals || !out) continue;
+    const face = rng() < 0.5 ? 1 : -1;
+    if (!wall) points[o + 2] = face * depth;
+    if (!onEdge) {
+      const f = face > 0 ? 0 : 1;
+      let x: number;
+      let y: number;
+      do {
+        steps[f]++;
+        x = minX + ((steps[f] * 0.7548776662466927) % 1) * spanX;
+        y = minY + ((steps[f] * 0.5698402909980532) % 1) * spanY;
+      } while (!inside(Math.floor(x), Math.floor(y)));
+      points[o] = (x - cx) / half;
+      points[o + 1] = -(y - cy) / half;
+      const j = Math.floor(y) * w + Math.floor(x);
+      points[o + 3] = accent && accent.data[j * 4 + 3] > 127 ? 1 : 0;
+    }
+    // Points on the outline are small, so it stays where the drawing has it.
+    const l = rim ? spread * 0.5 : wall ? spread : spread * 0.8;
+    normals[o] = onEdge ? out[at * 2] * l : 0;
+    normals[o + 1] = onEdge ? out[at * 2 + 1] * l : 0;
+    normals[o + 2] = wall ? 0 : face * l;
   }
-  return out;
+  return { points, normals };
 }
 
 export function canvas2d(width: number, height: number) {

@@ -3,7 +3,13 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  CustomBlending,
+  Euler,
   LinearSRGBColorSpace,
+  Matrix3,
+  Matrix4,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   PerspectiveCamera,
   Points,
   Scene,
@@ -12,10 +18,11 @@ import {
   WebGLRenderer,
 } from "three";
 import { AsciiPass, type AsciiSettings } from "../ascii/AsciiPass";
+import { TurnControl } from "../pointer/TurnControl";
 import { FrameMonitor, lowerTier, TIERS, type Tier } from "../quality";
 import { makeRng, type Cloud } from "./sample";
 import { fragmentShader, vertexShader } from "./shaders";
-import { packTargets } from "./targets";
+import { atlasLayout, packTargets } from "./targets";
 
 export type ParticleStats = {
   fps: number;
@@ -28,8 +35,12 @@ export type ParticleStats = {
 export type ParticleFieldOptions = {
   canvas: HTMLCanvasElement;
   tier: Tier;
-  /** One cloud per emblem, each with at least the starting tier's particle count */
-  clouds: Cloud[];
+  /**
+   * One cloud per emblem, each with at least the starting tier's particle count.
+   * They may still be on their way: the shaders compile in the meantime. The
+   * owner handles a failure to load them.
+   */
+  clouds: Cloud[] | Promise<Cloud[]>;
   /** Colours as hex, read from the design tokens */
   ink: string;
   accent: string;
@@ -39,14 +50,21 @@ export type ParticleFieldOptions = {
   ascii?: AsciiSettings;
   /**
    * Per emblem, whether it prints through the ASCII pass when the pass is on.
-   * Missing entries print. Text emblems should not: thin letter strokes break
-   * up into unreadable glyphs, so they stay as plain points.
+   * Missing entries print. The openings' text should not: it takes the place of
+   * its HTML twin, so it stays as plain points, and cannot be turned.
    */
   asciiEmblems?: boolean[];
   /** Font for the ASCII glyphs. It must be loaded before the field is created. */
   asciiFont?: string;
   /** Let the pointer pull the ASCII image. Leave off for touch and reduced motion. */
   pointer?: boolean;
+  /**
+   * Element on which a drag turns the shape. It also makes shapes lean towards
+   * the pointer. Omit for reduced motion.
+   */
+  stage?: HTMLElement;
+  /** Called when a drag starts turning the shape */
+  onTurn?: () => void;
   /**
    * Still frames, for reduced motion: time stands still in the field and a
    * frame is drawn only when something the owner sets has changed.
@@ -64,14 +82,21 @@ export type EmblemLayout = {
   y: number;
   /** Half the emblem's longer side, in scene units */
   scale: number;
-  /** Turn about the vertical axis, radians */
+  /** Turn about the vertical axis, radians. Positive shows the shape's left side. */
   rotation: number;
+  /** How far the visitor looks down on it, radians */
+  tilt: number;
 };
 
 const CAMERA_Z = 6;
 const BASE_OPACITY = 0.55;
 /** Point diameter in CSS px at the high tier, before perspective */
 const BASE_POINT_PX = 1.6;
+/** Point diameter on a solid, relative to the distance between its points */
+const SOLID_COVER = 1.75;
+
+/** Lets the browser paint and handle input before the next piece of work. */
+const pause = () => new Promise((resolve) => setTimeout(resolve));
 
 /*
   One canvas of morphing particles. Plain three.js, no React. The owner calls
@@ -97,10 +122,20 @@ export class ParticleField {
   /** Something changed since the last frame (only consulted for still frames) */
   private dirty = true;
   private emblem = 0;
+  /** Point size of solids, before the emblem's scale and the canvas's height */
+  private solidSize = 1;
+  /** Canvas height, CSS px, as of the last resize */
+  private height = 1;
+  private rotation = 0;
+  private tilt = 0;
+  private turn: TurnControl | null = null;
+  /** The canvas's place in the window, measured once per frame while turning is on */
+  private rect: DOMRect | null = null;
   private lastFrame = 0;
   private running = true;
   /** False until the particle shader has compiled */
   private ready = false;
+  private disposed = false;
   private readonly capacity: number;
   private readonly rowsPerEmblem: number;
 
@@ -116,6 +151,9 @@ export class ParticleField {
       powerPreference: "high-performance",
     });
     this.renderer.setClearColor(0x000000, 0);
+    // Every shader here writes finished colours itself. Saying so gives the canvas
+    // and the ASCII pass's targets the same programs, so each compiles only once.
+    this.renderer.outputColorSpace = LinearSRGBColorSpace;
     this.camera.position.z = CAMERA_Z;
 
     // Chaos seeds fill a wide, shallow box around the emblem.
@@ -131,7 +169,7 @@ export class ParticleField {
     this.geometry.setAttribute("position", new BufferAttribute(seeds, 3));
     this.geometry.setAttribute("aRand", new BufferAttribute(rand, 1));
 
-    const atlas = packTargets(clouds, this.capacity);
+    const atlas = atlasLayout(this.capacity);
     this.rowsPerEmblem = atlas.rowsPerEmblem;
 
     // Token colours are sRGB already and this shader writes them out as is,
@@ -142,13 +180,14 @@ export class ParticleField {
       vertexShader,
       fragmentShader,
       transparent: true,
-      depthWrite: false,
-      depthTest: false,
       blending: AdditiveBlending,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcAlphaFactor,
       uniforms: {
-        uTargets: { value: atlas.texture },
+        uTargets: { value: null },
         uWidth: { value: atlas.width },
         uRowOffset: { value: 0 },
+        uNormalRows: { value: atlas.normalRows },
         uProgress: { value: 0 },
         uTime: { value: 0 },
         uSpread: { value: 0.55 },
@@ -159,7 +198,9 @@ export class ParticleField {
         uAccent: { value: raw(options.accent) },
         uOpacity: { value: BASE_OPACITY },
         uOffset: { value: new Vector3() },
-        uRotation: { value: 0 },
+        uTurn: { value: new Matrix3() },
+        uSolidSize: { value: 1 },
+        uPush: { value: new Vector3() },
         uDataMode: { value: 0 },
       },
     });
@@ -172,21 +213,36 @@ export class ParticleField {
     if (options.ascii) this.setAscii(options.ascii);
     this.applyTier();
     if (options.pointer) window.addEventListener("pointermove", this.onPointer);
+    if (options.stage)
+      this.turn = new TurnControl(options.stage, () => this.turnView(), options.onTurn);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
     this.resize();
 
-    // Compile the particle shader before the first frame, for the canvas and
-    // for the ASCII pass's target. Where the browser supports parallel
-    // compiling this happens off the main thread; otherwise the first render
-    // would block the page for about half a second.
+    // Compile every shader before the first frame: the particles for the canvas
+    // and for the ASCII pass's target, and the pass's own steps. Where the
+    // browser supports parallel compiling this happens off the main thread;
+    // otherwise the first render would block the page for about half a second.
     Promise.all([
       this.renderer.compileAsync(this.scene, this.camera),
       this.ascii?.compile(this.scene, this.camera),
     ])
       .catch(() => undefined)
+      // Without its clouds the field never starts; the owner replaces it.
+      .then(() => Promise.resolve(clouds).catch(() => new Promise<never>(() => {})))
+      .then((loaded) => {
+        if (!this.disposed)
+          this.material.uniforms.uTargets.value = packTargets(loaded, this.capacity);
+      })
+      // One frame through both paths, each in a task of its own, so the first
+      // chapter's arrival has nothing left to upload or link.
+      .then(() => pause())
+      .then(() => !this.disposed && this.ascii?.render(this.scene, this.camera, 0))
+      .then(() => pause())
       .then(() => {
+        if (this.disposed) return;
+        this.renderer.render(this.scene, this.camera);
         this.ready = true;
         this.options.onReady?.();
         if (this.running) this.frame = requestAnimationFrame(this.loop);
@@ -201,18 +257,20 @@ export class ParticleField {
   setEmblem(index: number) {
     this.emblem = index;
     this.material.uniforms.uRowOffset.value = index * this.rowsPerEmblem;
-    this.material.uniforms.uDataMode.value = this.printing ? 1 : 0;
+    this.applyMode();
     this.applyTier();
     this.dirty = true;
   }
 
   /** Places the emblem. Missing fields keep their current value. */
-  setLayout({ x, y, scale, rotation }: Partial<EmblemLayout>) {
+  setLayout({ x, y, scale, rotation, tilt }: Partial<EmblemLayout>) {
     const u = this.material.uniforms;
     if (x !== undefined) u.uOffset.value.x = x;
     if (y !== undefined) u.uOffset.value.y = y;
     if (scale !== undefined) u.uEmblemScale.value = scale;
-    if (rotation !== undefined) u.uRotation.value = rotation;
+    if (rotation !== undefined) this.rotation = rotation;
+    if (tilt !== undefined) this.tilt = tilt;
+    this.orient();
     this.dirty = true;
   }
 
@@ -259,26 +317,80 @@ export class ParticleField {
       this.ascii?.dispose();
       this.ascii = null;
     }
-    this.material.uniforms.uDataMode.value = this.printing ? 1 : 0;
+    this.applyMode();
     this.applyTier();
     this.resize();
   }
 
   dispose() {
+    this.disposed = true;
     this.running = false;
     cancelAnimationFrame(this.frame);
+    this.turn?.dispose();
     window.removeEventListener("pointermove", this.onPointer);
     this.ascii?.dispose();
     this.resizeObserver.disconnect();
     this.geometry.dispose();
-    this.material.uniforms.uTargets.value.dispose();
+    this.material.uniforms.uTargets.value?.dispose();
     this.material.dispose();
     this.renderer.dispose();
   }
 
   /** True when the current emblem goes through the ASCII pass. */
   private get printing() {
-    return this.ascii !== null && (this.options.asciiEmblems?.[this.emblem] ?? true);
+    return this.ascii !== null && this.shaped;
+  }
+
+  /** True when the current emblem is a solid, not an opening's text. */
+  private get shaped() {
+    return this.options.asciiEmblems?.[this.emblem] ?? true;
+  }
+
+  /** The shape's own pose, plus what the visitor's hand adds. */
+  private orient() {
+    const { yaw = 0, pitch = 0 } = this.turn ?? {};
+    const u = this.material.uniforms;
+    // A shape beside the middle is seen a little from its inner side. Turned
+    // back by that much, it shows the same view wherever it stands.
+    const aside = this.shaped ? Math.atan(u.uOffset.value.x / CAMERA_Z) : 0;
+    const e = new Euler(this.tilt + pitch, this.rotation + yaw - aside, 0, "XYZ");
+    u.uTurn.value.setFromMatrix4(new Matrix4().makeRotationFromEuler(e));
+    u.uSolidSize.value = this.solidSize * u.uEmblemScale.value * this.height;
+  }
+
+  /** Where the shape is on screen, for the turn control. */
+  private turnView() {
+    const u = this.material.uniforms;
+    const rect = (this.rect ??= this.options.canvas.getBoundingClientRect());
+    const px = rect.height / 2 / this.viewExtent().height;
+    return {
+      x: rect.left + rect.width / 2 + u.uOffset.value.x * px,
+      y: rect.top + rect.height / 2 - u.uOffset.value.y * px,
+      radius: u.uEmblemScale.value * px,
+      live: this.shaped && u.uProgress.value > 0.4,
+    };
+  }
+
+  /** Moves the turn control on by one frame and hands its state to the shader. */
+  private applyTurn(turn: TurnControl, dt: number) {
+    this.rect = null;
+    turn.update(dt);
+    this.orient();
+    const rect = this.rect!;
+    if (!rect) return;
+    const view = this.viewExtent();
+    const px = rect.height / 2 / view.height;
+    this.material.uniforms.uPush.value.set(
+      (turn.push.x - rect.left) / px - view.width,
+      view.height - (turn.push.y - rect.top) / px,
+      turn.push.amount,
+    );
+  }
+
+  /** Points feed the ASCII pass as premultiplied data, or draw as plain light. */
+  private applyMode() {
+    this.material.uniforms.uDataMode.value = this.printing ? 1 : 0;
+    this.material.blending = this.printing ? CustomBlending : AdditiveBlending;
   }
 
   private dropTier() {
@@ -298,7 +410,8 @@ export class ParticleField {
 
   private applyTier() {
     const settings = TIERS[this.tier];
-    if (this.ascii && this.asciiSettings) this.ascii.setSettings(this.tierAscii(this.asciiSettings));
+    if (this.ascii && this.asciiSettings)
+      this.ascii.setSettings(this.tierAscii(this.asciiSettings));
     this.dirty = true;
     const count = Math.min(settings.particles, this.capacity);
     this.geometry.setDrawRange(0, count);
@@ -311,6 +424,11 @@ export class ParticleField {
     const density = Math.sqrt(TIERS.high.particles / count);
     const pointDpr = this.printing ? 1 : dpr;
     this.material.uniforms.uPointSize.value = BASE_POINT_PX * pointDpr * CAMERA_Z * density;
+    // A solid's points are sized to cover its surface, whatever their number
+    // and the shape's size on screen: spacing in shape units, then to px.
+    const pxPerUnit = 1 / (2 * CAMERA_Z * Math.tan((this.camera.fov * Math.PI) / 360));
+    this.solidSize = (SOLID_COVER / Math.sqrt(count)) * pxPerUnit * CAMERA_Z * pointDpr;
+    this.orient();
   }
 
   private resize() {
@@ -318,17 +436,20 @@ export class ParticleField {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (width === 0 || height === 0) return;
+    this.height = height;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.ascii?.resize(width, height, this.renderer.getPixelRatio());
+    this.orient();
     this.dirty = true;
     this.options.onResize?.();
   }
 
   private onPointer = (e: PointerEvent) => {
     if (!this.ascii) return;
-    if (e.pointerType === "touch") {
+    // While a shape is turned by hand its image is not smeared as well.
+    if (e.pointerType === "touch" || this.turn?.dragging) {
       this.ascii.setPointer(null);
       return;
     }
@@ -346,6 +467,7 @@ export class ParticleField {
     const dt = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, 0.1) : 0;
     this.lastFrame = now;
     if (!this.options.still) this.material.uniforms.uTime.value = (now - this.start) / 1000;
+    if (this.turn) this.applyTurn(this.turn, dt);
     if (this.printing) this.ascii!.render(this.scene, this.camera, dt);
     else this.renderer.render(this.scene, this.camera);
     // Still frames draw only when something changed, so their rate says how

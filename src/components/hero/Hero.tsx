@@ -109,6 +109,12 @@ function toSpans(progress: number) {
 const LAST_FLOOR = 0.6;
 const GATHER = 0.35;
 const HOLD = 0.7;
+/** How far a shape turns over its chapter, radians */
+const CHAPTER_TURN = 2.2;
+/** How far the visitor looks down on every shape, radians */
+const SHAPE_TILT = 0.22;
+/** Mid-hold, where each shape stands in the pose it was built in */
+const POSE_AT = (GATHER + HOLD) / 2;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 /** 0 below a, 1 above b, smooth in between */
@@ -133,6 +139,7 @@ export function Hero() {
   const nameRef = useRef<HTMLHeadingElement>(null);
   const counterRef = useRef<HTMLDivElement>(null);
   const counterValueRef = useRef<HTMLSpanElement>(null);
+  const hintRef = useRef<HTMLParagraphElement>(null);
   const barFillRef = useRef<HTMLSpanElement>(null);
   const barRestRef = useRef<HTMLSpanElement>(null);
   const chapterRefs = useRef<(HTMLElement | null)[]>([]);
@@ -180,6 +187,8 @@ export function Hero() {
     let introLayout = { x: 0, y: 0, scale: 1 };
     /** 0 to 1: field brightness. The counter holds it at 0 until it is done. */
     let fieldIn = intro === "counter" ? 0 : 1;
+    /** The visitor has turned a shape, so the hint has done its job */
+    let turned = false;
     let lastProgress = 0;
     let lastEmblem = -1;
     /** Runs step every frame until it returns false or the hero unmounts. */
@@ -255,22 +264,39 @@ export function Hero() {
       const wide = window.innerWidth >= 1024;
       const side = index % 2 === 0 ? 1 : -1;
       const above = narrowLayouts[index];
-      field.setLayout(
-        naming
-          ? introLayout
-          : wide
-            ? {
-                x: side * view.width * 0.46,
-                y: -0.05,
-                scale: Math.min(1.35, view.height * 0.72, view.width * 0.4),
-              }
-            : (above ?? {
-                x: 0,
-                y: view.height * 0.32,
-                scale: Math.min(1.35, view.width * 0.8, view.height * 0.5),
-              }),
-      );
-      field.setLayout({ rotation: reduce || naming ? 0 : (u - 0.5) * side * -0.7 });
+      const layout = naming
+        ? introLayout
+        : wide
+          ? {
+              x: side * view.width * 0.46,
+              y: -0.05,
+              scale: Math.min(1.35, view.height * 0.72, view.width * 0.4),
+            }
+          : (above ?? {
+              x: 0,
+              y: view.height * 0.32,
+              scale: Math.min(1.35, view.width * 0.8, view.height * 0.5),
+            });
+      field.setLayout({
+        ...layout,
+        rotation: reduce || naming ? 0 : (u - POSE_AT) * side * -CHAPTER_TURN,
+        tilt: naming ? 0 : SHAPE_TILT,
+      });
+
+      // "Drag to turn" sits under the first shape until it has been turned.
+      const hint = hintRef.current;
+      if (hint) {
+        const o =
+          current === 0 && !reduce && !turned
+            ? ramp(GATHER, 0.45, u) * (1 - ramp(0.66, 0.74, u))
+            : 0;
+        hint.style.opacity = String(o);
+        if (o > 0) {
+          const px = canvas.clientHeight / 2 / view.height;
+          hint.style.left = `${canvas.clientWidth / 2 + layout.x * px}px`;
+          hint.style.top = `${canvas.clientHeight / 2 - (layout.y - layout.scale) * px + 10}px`;
+        }
+      }
 
       // The field thins a little over the last chapter's drift, ready for the hand-off.
       const last = s - chapters.length;
@@ -603,12 +629,12 @@ export function Hero() {
       const css = getComputedStyle(document.documentElement);
       const display = css.getPropertyValue("--font-archivo").trim();
       const mono = css.getPropertyValue("--font-jetbrains").trim();
-      const clouds = await Promise.all(
+      const clouds = Promise.all(
         sources.map((source, i) =>
           loadEmblem(source, TIERS[tier].particles, {
             fontFamily: display,
             // The opening's text matches its HTML twin: wide cut, lines flush left.
-            ...(i === INTRO_EMBLEM && { fontStretch: "expanded", align: "left" }),
+            ...(i === INTRO_EMBLEM && { fontStretch: "expanded", align: "left", plain: true }),
           }).then((cloud) => {
             step();
             return cloud;
@@ -620,6 +646,7 @@ export function Hero() {
       step();
       if (cancelled) return;
 
+      // Started before the clouds are done, so the shaders compile meanwhile.
       const finePointer = window.matchMedia("(pointer: fine)").matches;
       field = new ParticleField({
         canvas,
@@ -629,9 +656,14 @@ export function Hero() {
         accent: css.getPropertyValue("--accent").trim(),
         // A still frame has nothing to smooth towards, so cells settle at once.
         ascii: reduce ? { ...DEFAULT_ASCII, smoothMs: 0 } : DEFAULT_ASCII,
-        asciiEmblems: sources.map((source) => source.emblem.kind !== "text"),
+        asciiEmblems: sources.map((_, i) => i !== INTRO_EMBLEM),
         asciiFont: mono,
         pointer: finePointer && !reduce,
+        stage: reduce ? undefined : sticky,
+        onTurn: () => {
+          turned = true;
+          apply(spans);
+        },
         still: reduce,
         onResize: onFieldResize,
         onReady: () => {
@@ -647,7 +679,8 @@ export function Hero() {
       measureNarrow();
       emblem = -1;
       apply(spans);
-      if (posterRef.current) posterRef.current.style.opacity = "0";
+      await clouds;
+      if (posterRef.current && !cancelled) posterRef.current.style.opacity = "0";
     })().catch((e: unknown) => {
       if (cancelled) return;
       console.warn("Hero field unavailable; showing the static hero.", e);
@@ -780,6 +813,15 @@ export function Hero() {
           // address bar slides in and out, so the renderer is not resized mid-scroll.
           className="hero-canvas pointer-events-none absolute inset-x-0 top-0 h-[100lvh] w-full"
         />
+
+        {/* Placed under the first shape by apply(). Only a pointer can turn it, so it is not read out. */}
+        <p
+          ref={hintRef}
+          aria-hidden="true"
+          className="type-label text-muted pointer-events-none absolute -translate-x-1/2 whitespace-nowrap opacity-0 transition-opacity duration-300 select-none"
+        >
+          Drag to turn
+        </p>
 
         <div className="relative mx-auto h-full max-w-[1400px] px-[var(--gutter)]">
           <div

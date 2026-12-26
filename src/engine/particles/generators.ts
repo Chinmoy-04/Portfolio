@@ -1,4 +1,11 @@
-import { canvas2d, type Cloud, makeRng, type Rng, sampleRaster } from "./sample";
+import {
+  canvas2d,
+  type Cloud,
+  makeRng,
+  type RasterOptions,
+  type Rng,
+  sampleRaster,
+} from "./sample";
 
 /*
   Generator emblems (docs/PLAN.md, section 6). Each one draws its emblem on a
@@ -10,7 +17,7 @@ import { canvas2d, type Cloud, makeRng, type Rng, sampleRaster } from "./sample"
   cloud in the format described in sample.ts. Layout randomness must come
   from `rng`, so a reload gives the same emblem.
 */
-export type Generator = (count: number, rng: Rng) => Cloud;
+export type Generator = (count: number, rng: Rng, options?: RasterOptions) => Cloud;
 
 type Part = "shape" | "accent";
 type Draw = (ctx: CanvasRenderingContext2D, part: Part) => void;
@@ -18,7 +25,7 @@ type Point = [number, number];
 
 const SIZE = 512;
 
-function drawn(draw: Draw, count: number, rng: Rng): Cloud {
+function drawn(draw: Draw, count: number, rng: Rng, options?: RasterOptions): Cloud {
   const paint = (part: Part) => {
     const ctx = canvas2d(SIZE, SIZE);
     ctx.fillStyle = "#fff";
@@ -29,6 +36,7 @@ function drawn(draw: Draw, count: number, rng: Rng): Cloud {
     return ctx.getImageData(0, 0, SIZE, SIZE);
   };
   return sampleRaster(paint("shape"), paint("accent"), count, {
+    ...options,
     seed: Math.floor(rng() * 2 ** 31),
   });
 }
@@ -153,7 +161,7 @@ const scoreGauge: Generator = (count, rng) => {
   RAG Eval Engine: three document pages under a radar chart of five Ragas
   metrics. The run's score polygon is the accent.
 */
-const scoreRadar: Generator = (count, rng) => {
+const scoreRadar: Generator = (count, rng, options) => {
   const c: Point = [256, 196];
   const radius = 156;
   const scores = [0.92, 0.7, 0.84, 0.58, 0.78];
@@ -189,6 +197,7 @@ const scoreRadar: Generator = (count, rng) => {
     },
     count,
     rng,
+    options,
   );
 };
 
@@ -305,8 +314,8 @@ export const generators = {
 /** Ids a project's `{ kind: "generator" }` emblem may name. */
 export type GeneratorId = keyof typeof generators;
 
-export function sampleGenerator(id: string, count: number, seed = 1): Cloud {
+export function sampleGenerator(id: string, count: number, options?: RasterOptions): Cloud {
   const generate = (generators as Record<string, Generator>)[id];
   if (!generate) throw new Error(`Unknown emblem generator "${id}"`);
-  return generate(count, makeRng(seed));
+  return generate(count, makeRng(), options);
 }
