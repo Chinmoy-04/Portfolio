@@ -127,7 +127,8 @@ export class TurnControl {
 
   private onDown = (e: PointerEvent) => {
     if (this.drag || e.button !== 0 || !this.view().live) return;
-    if ((e.target as Element).closest(KEEP)) return;
+    const keep = (e.target as Element).closest(KEEP);
+    if (keep && this.stage.contains(keep)) return;
     const touch = e.pointerType === "touch";
     this.drag = { id: e.pointerId, at: { x: e.clientX, y: e.clientY }, on: false, touch };
   };

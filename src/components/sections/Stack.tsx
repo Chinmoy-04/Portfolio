@@ -1,4 +1,7 @@
 import { profile } from "@/content/profile";
+import { projects } from "@/content/projects";
+import { usesSkill } from "@/content/skills";
+import { SkillList } from "./SkillList";
 import { stackIcons } from "./stackIcons";
 
 /** An item without an entry in stackIcons keeps an empty slot so the names stay aligned. */
@@ -32,6 +35,7 @@ function StackLogo({ name }: { name: string }) {
   );
 }
 
+/* What the owner works with, and in which of the listed projects (content/skills.ts). */
 export function Stack() {
   return (
     <section id="stack" aria-labelledby="stack-title" className="pt-28 lg:pt-36">
@@ -40,29 +44,17 @@ export function Stack() {
           Stack
         </h2>
       </div>
-
-      <div
-        data-field-clear
-        data-reveal
-        className="mt-10 grid gap-px bg-[var(--line)] sm:grid-cols-2"
-      >
-        {profile.stack.map((group) => (
-          <div
-            key={group.group}
-            className="bg-bg py-6 sm:p-6 sm:first:pl-0 sm:[&:nth-child(3)]:pl-0"
-          >
-            <h3 className="type-label text-accent">{group.group}</h3>
-            <ul className="type-mono mt-4 flex flex-col gap-1.5">
-              {group.items.map((item) => (
-                <li key={item} className="flex items-center gap-3">
-                  <StackLogo name={item} />
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
+      <SkillList
+        projects={projects.map(({ slug, name }) => ({ slug, name }))}
+        groups={profile.stack.map(({ group, items }) => ({
+          name: group,
+          skills: items.map((name) => ({
+            name,
+            logo: <StackLogo name={name} />,
+            used: projects.map((p) => usesSkill(p, name)),
+          })),
+        }))}
+      />
     </section>
   );
 }

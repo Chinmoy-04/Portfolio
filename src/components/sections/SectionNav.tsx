@@ -34,7 +34,7 @@ export function SectionNav() {
   }, []);
 
   return (
-    <nav aria-label="Sections" className="mt-14">
+    <nav aria-label="Sections" className="mt-8">
       <ul className="flex flex-col gap-3">
         {SECTIONS.map((s) => {
           const isActive = active === s.id;

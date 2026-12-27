@@ -1,3 +1,4 @@
+import { Figure } from "@/components/figure/Figure";
 import { Hero } from "@/components/hero/Hero";
 import { introScript } from "@/components/hero/intro";
 import { EntranceMotion } from "@/components/motion/EntranceMotion";
@@ -38,6 +39,7 @@ export default function HomePage() {
       />
       <SmoothScroll />
       <EntranceMotion />
+      <Figure />
       <SkipLink />
       <PinnedNav />
       <main id="main">

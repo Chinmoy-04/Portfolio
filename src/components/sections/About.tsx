@@ -1,6 +1,19 @@
-import Image from "next/image";
 import { profile } from "@/content/profile";
 import { Education } from "./Education";
+import { Portrait } from "./Portrait";
+
+/** Turns [phrase](#p-slug) into a link to that project. */
+const withLinks = (text: string) =>
+  text.split(/(\[[^\]]+\]\([^)]+\))/).map((part) => {
+    const link = part.match(/^\[(.+)\]\((.+)\)$/);
+    return link ? (
+      <a key={part} href={link[2]} className="link">
+        {link[1]}
+      </a>
+    ) : (
+      part
+    );
+  });
 
 /*
   The portrait (a duotone cut-out made by scripts/portrait.py, chosen
@@ -19,19 +32,12 @@ export function About() {
         data-reveal
         className="mt-10 flex flex-col gap-10 lg:flex-row-reverse lg:items-start lg:justify-end"
       >
-        <div data-field-clear className="w-[min(70%,300px)] shrink-0 lg:w-[260px] xl:w-[300px]">
-          <Image
-            src="/portrait-duotone.png"
-            alt={`Portrait of ${profile.name}`}
-            width={800}
-            height={800}
-            sizes="(min-width: 1280px) 300px, (min-width: 1024px) 260px, 70vw"
-            className="h-auto w-full"
-          />
+        <div data-field-clear className="w-[min(70%,300px)] shrink-0 lg:w-[260px] xl:w-[340px]">
+          <Portrait name={profile.name} />
         </div>
         <div data-field-clear className="flex max-w-[62ch] flex-col gap-5 text-lg leading-relaxed">
           {profile.about.map((p) => (
-            <p key={p}>{p}</p>
+            <p key={p}>{withLinks(p)}</p>
           ))}
         </div>
       </div>

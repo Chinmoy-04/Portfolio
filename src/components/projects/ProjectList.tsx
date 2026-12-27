@@ -2,9 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
+import { FigureSlot } from "@/components/figure/FigureSlot";
 import { domainLabels, type Project } from "@/content/projects";
+import { usesSkill } from "@/content/skills";
+import { type ProjectFilter, setProjectFilter, useProjectFilter } from "@/lib/projectFilter";
 import { scrollToElement, syncLenis } from "@/lib/scroll";
 import { Comparison } from "./Comparison";
+import { ProjectFilters } from "./ProjectFilters";
 
 type Props = {
   projects: Project[];
@@ -12,10 +16,18 @@ type Props = {
   expandAll?: boolean;
 };
 
+/** Skills named in a row before it is opened */
+const STACK_SHOWN = 5;
+
+const matches = (project: Project, filter: ProjectFilter) =>
+  !filter ||
+  ("domain" in filter ? project.domain === filter.domain : usesSkill(project, filter.skill));
+
 /*
   Numbered project rows that expand in place. One row open at a time.
   #p-<slug> in the URL opens that row and scrolls to it, which is where the
-  hero chapter links point.
+  hero chapter links point. The list can be narrowed to a field or a skill; a
+  link to a row that is filtered out brings all of them back.
 
   Only the row the visitor clicked animates. A row that closes because another
   one opened, and a row opened from the hash, change at once: the layout is
@@ -27,14 +39,21 @@ export function ProjectList({ projects, expandAll = false }: Props) {
   const [animatedSlug, setAnimatedSlug] = useState<string | null>(null);
   /** Until this is set, CSS opens the row named in the URL (:target), so it is open from the first paint. */
   const [ready, setReady] = useState(false);
+  const chosen = useProjectFilter();
+  const filter = expandAll ? null : chosen;
+  /** Rows that come back after a filter print in; before the first one they are simply there. */
+  const [filtered, setFiltered] = useState(false);
+  if (filter && !filtered) setFiltered(true);
 
   useEffect(() => {
     if (expandAll) return;
     /** Opens the row named in the hash, if there is one, and jumps to it. */
     const openFromHash = () => {
-      const slug = projects.find((p) => window.location.hash === `#p-${p.slug}`)?.slug;
+      const project = projects.find((p) => window.location.hash === `#p-${p.slug}`);
+      const slug = project?.slug;
       flushSync(() => {
         setReady(true);
+        if (project) setProjectFilter(null);
         if (!slug) return;
         setAnimatedSlug(null);
         setOpenSlug(slug);
@@ -77,13 +96,14 @@ export function ProjectList({ projects, expandAll = false }: Props) {
     window.history.replaceState(null, "", url);
   };
 
-  return (
-    <ol data-ready={ready} className="border-line border-b">
+  const rows = (
+    <ol data-ready={ready} data-filtered={filtered || undefined} className="border-line border-b">
       {projects.map((project, index) => (
         <ProjectRow
           key={project.slug}
           project={project}
           index={index}
+          hidden={!matches(project, filter)}
           open={expandAll || openSlug === project.slug}
           animated={animatedSlug === project.slug}
           toggleable={!expandAll}
@@ -92,11 +112,23 @@ export function ProjectList({ projects, expandAll = false }: Props) {
       ))}
     </ol>
   );
+  if (expandAll) return rows;
+  return (
+    <>
+      <ProjectFilters
+        projects={projects}
+        filter={filter}
+        shown={projects.filter((p) => matches(p, filter)).length}
+      />
+      {rows}
+    </>
+  );
 }
 
 function ProjectRow({
   project,
   index,
+  hidden,
   open,
   animated,
   toggleable,
@@ -104,6 +136,7 @@ function ProjectRow({
 }: {
   project: Project;
   index: number;
+  hidden: boolean;
   open: boolean;
   animated: boolean;
   toggleable: boolean;
@@ -124,17 +157,32 @@ function ProjectRow({
         </span>
       </span>
       <span className="text-muted mt-2 block max-w-[62ch]">{project.oneLine}</span>
+      {toggleable && (
+        <span className="type-mono text-dim mt-3 flex flex-wrap gap-x-4 gap-y-1">
+          {project.stack.slice(0, STACK_SHOWN).map((item) => (
+            <span key={item}>{item} </span>
+          ))}
+          {project.stack.length > STACK_SHOWN && (
+            <span>+{project.stack.length - STACK_SHOWN} more</span>
+          )}
+        </span>
+      )}
     </>
   );
 
   return (
-    <li id={`p-${project.slug}`} className="project-row border-line border-t">
+    <li
+      id={`p-${project.slug}`}
+      data-figure={project.slug}
+      hidden={hidden}
+      className="project-row border-line border-t"
+    >
       <div
         data-field-clear
         data-reveal
         className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3 py-6 sm:grid-cols-[3rem_minmax(0,1fr)_auto] sm:gap-x-4 lg:py-7"
       >
-        <span className="type-mono text-dim pt-[0.35em]" aria-hidden="true">
+        <span className="row-number type-mono text-dim pt-[0.35em]" aria-hidden="true">
           {number}
         </span>
 
@@ -189,6 +237,9 @@ function ProjectRow({
         className="project-panel grid"
       >
         <div className="overflow-hidden">
+          {toggleable && (
+            <FigureSlot kind="row" slug={project.slug} className="relative mb-6 h-80" />
+          )}
           <ProjectDetails project={project} />
         </div>
       </div>
@@ -216,13 +267,19 @@ function QuickLinks({ project }: { project: Project }) {
 
 function ProjectDetails({ project }: { project: Project }) {
   const { repo, demo, paper } = project.links;
+  /** A project with neither figures nor a role takes the full width. */
+  const aside = !!project.metrics?.length || !!project.role;
 
   return (
     <div data-field-clear className="pb-10 pl-[calc(2.25rem+0.75rem)] sm:pl-[calc(3rem+1rem)]">
       {/* The columns follow the row's own width, not the window's: beside the sticky
           column a row is narrow on a wide screen. */}
       <div className="@container">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 @min-[46rem]:grid-cols-[minmax(0,1fr)_17rem] @min-[46rem]:gap-12">
+        <div
+          className={`grid grid-cols-[minmax(0,1fr)] gap-10 ${
+            aside ? "@min-[46rem]:grid-cols-[minmax(0,1fr)_17rem] @min-[46rem]:gap-12" : ""
+          }`}
+        >
           <div>
             <p className="max-w-[62ch]">{project.summary}</p>
 
@@ -256,26 +313,8 @@ function ProjectDetails({ project }: { project: Project }) {
                 </a>
               )}
             </div>
-          </div>
 
-          <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-8 @min-[34rem]:grid-cols-2 @min-[46rem]:grid-cols-1 print:grid-cols-1">
-            {project.metrics && project.metrics.length > 0 && (
-              <dl className="grid grid-flow-dense grid-cols-2 gap-x-4 gap-y-6">
-                {project.metrics.map((m) => (
-                  <div key={m.label} className={m.compare && "col-span-2 print:col-span-1"}>
-                    <dt className="type-label text-dim">{m.label}</dt>
-                    <dd className="text-accent mt-1 font-mono text-xl">{m.value}</dd>
-                    {m.compare && (
-                      <dd>
-                        <Comparison value={m.value} compare={m.compare} />
-                      </dd>
-                    )}
-                  </div>
-                ))}
-              </dl>
-            )}
-
-            <div>
+            <div className="mt-9">
               <p className="type-label text-dim">Built with</p>
               <ul className="mt-3 flex flex-wrap gap-2">
                 {project.stack.map((item) => (
@@ -285,14 +324,34 @@ function ProjectDetails({ project }: { project: Project }) {
                 ))}
               </ul>
             </div>
-
-            {project.role && (
-              <div>
-                <p className="type-label text-dim">Role</p>
-                <p className="text-muted mt-2 text-sm">{project.role}</p>
-              </div>
-            )}
           </div>
+
+          {aside && (
+            <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-8">
+              {project.metrics && project.metrics.length > 0 && (
+                <dl className="grid grid-flow-dense grid-cols-2 gap-x-4 gap-y-6">
+                  {project.metrics.map((m) => (
+                    <div key={m.label} className={m.compare && "col-span-2 print:col-span-1"}>
+                      <dt className="type-label text-dim">{m.label}</dt>
+                      <dd className="text-accent mt-1 font-mono text-xl">{m.value}</dd>
+                      {m.compare && (
+                        <dd>
+                          <Comparison value={m.value} compare={m.compare} />
+                        </dd>
+                      )}
+                    </div>
+                  ))}
+                </dl>
+              )}
+
+              {project.role && (
+                <div>
+                  <p className="type-label text-dim">Role</p>
+                  <p className="text-muted mt-2 text-sm">{project.role}</p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

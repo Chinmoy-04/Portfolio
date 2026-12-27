@@ -1,44 +1,72 @@
+import { FigureSlot } from "@/components/figure/FigureSlot";
 import { profile } from "@/content/profile";
+import { CopyEmail } from "./CopyEmail";
 
+/*
+  The end of the page, laid out like its opening: the figure's landscape above,
+  and the words at the foot of the screen. The @ gathers on data-figure-spot:
+  above the words on phones, beside them on wide screens.
+*/
 export function Contact() {
   return (
     <section
       id="contact"
       aria-labelledby="contact-title"
-      className="border-line mx-auto mt-32 max-w-[1400px] border-t px-[var(--gutter)] pt-16 pb-20 lg:mt-44 lg:pt-24"
+      className="contact relative isolate mt-24 flex flex-col justify-end overflow-hidden lg:mt-32"
     >
-      <div data-reveal>
-        <h2 id="contact-title" className="type-h1">
-          Contact
-        </h2>
-        <p className="text-muted mt-4 max-w-[52ch]">{profile.openTo}</p>
+      <FigureSlot kind="contact" className="absolute inset-0" />
+      <div
+        data-figure-spot
+        aria-hidden="true"
+        className="figure-slot no-print pointer-events-none mt-12 h-[32svh] lg:absolute lg:inset-y-0 lg:right-[max(var(--gutter),calc(50%-700px+var(--gutter)))] lg:mt-0 lg:h-auto lg:w-[min(42%,36rem)]"
+      />
+      <div className="pointer-events-none relative z-10 mx-auto w-full max-w-[1400px] px-[var(--gutter)] pt-6 pb-14 lg:pb-20">
+        <div data-reveal className="*:pointer-events-auto *:w-fit">
+          <h2 id="contact-title" className="type-h1">
+            Contact
+          </h2>
+          <p className="text-muted mt-4 max-w-[52ch]">{profile.openTo}</p>
 
-        <a
-          href={`mailto:${profile.links.email}`}
-          className="font-display hover:text-accent mt-10 inline-block text-[clamp(1rem,min(5.7vw,0.6rem+3.6vw),3.75rem)] leading-tight font-extrabold tracking-tight break-all [font-stretch:110%] transition-colors"
-        >
-          {profile.links.email}
-        </a>
+          <a
+            href={`mailto:${profile.links.email}`}
+            className="font-display hover:text-accent mt-8 block max-w-full text-[clamp(1rem,min(5.7vw,0.6rem+2.6vw),3rem)] leading-tight font-extrabold tracking-tight break-all [font-stretch:110%] transition-colors"
+          >
+            {profile.links.email}
+          </a>
 
-        <ul className="type-label mt-10 flex flex-wrap gap-x-8 gap-y-3">
-          <li>
-            <a className="link" href={profile.links.github} target="_blank" rel="noreferrer">
-              GitHub <span aria-hidden="true">&#8599;</span>
-            </a>
-          </li>
-          <li>
-            <a className="link" href={profile.links.linkedin} target="_blank" rel="noreferrer">
-              LinkedIn <span aria-hidden="true">&#8599;</span>
-            </a>
-          </li>
-          {profile.links.cv && (
+          <ul className="mt-8 flex max-w-full flex-wrap gap-3">
             <li>
-              <a className="link" href={profile.links.cv} download>
-                CV
+              <CopyEmail email={profile.links.email} />
+            </li>
+            <li>
+              <a
+                className="btn btn-ghost bg-bg"
+                href={profile.links.linkedin}
+                target="_blank"
+                rel="noreferrer"
+              >
+                LinkedIn
               </a>
             </li>
-          )}
-        </ul>
+            <li>
+              <a
+                className="btn btn-ghost bg-bg"
+                href={profile.links.github}
+                target="_blank"
+                rel="noreferrer"
+              >
+                GitHub
+              </a>
+            </li>
+            {profile.links.cv && (
+              <li>
+                <a className="btn btn-ghost bg-bg" href={profile.links.cv} download>
+                  CV
+                </a>
+              </li>
+            )}
+          </ul>
+        </div>
       </div>
     </section>
   );

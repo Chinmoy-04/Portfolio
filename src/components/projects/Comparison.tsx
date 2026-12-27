@@ -21,8 +21,14 @@ export function Comparison({ value, compare }: { value: string; compare: Metric[
           <span className="border-dim absolute inset-x-0 top-[5px] border-t" />
           {min < 0 && <span className="border-dim absolute inset-y-0 left-1/2 border-l" />}
           <span
-            className="border-accent absolute top-1 border-t-[3px]"
-            style={{ left: `${left}%`, width: `${width}%` }}
+            className="compare-bar border-accent absolute top-1 border-t-[3px]"
+            style={
+              {
+                left: `${left}%`,
+                width: `${width}%`,
+                "--from": from.value > to.value ? "100%" : "0%",
+              } as React.CSSProperties
+            }
           />
           <span
             className="border-text bg-bg absolute top-0 size-[11px] -translate-x-1/2 border-2"

@@ -9,9 +9,10 @@ export const profile = {
   roleLine: "AI agents, on-device vision, and RAG you can evaluate.",
   openTo: "Looking for Werkstudent and internship roles in ML, data engineering and AI software.",
   location: "Deggendorf, Germany",
+  /** A [phrase](#p-slug) links to the project that shows it. */
   about: [
     "I build AI agents and agentic process automation, train compact vision models for real hardware, and turn messy data into systems you can query, evaluate and trust.",
-    "My work runs from human-in-the-loop agent workflows to YOLO on a Raspberry Pi and retrieval pipelines that are scored, not guessed.",
+    "My work runs from [human-in-the-loop agent workflows](#p-paintops) to [YOLO on a Raspberry Pi](#p-air-gesture-controller) and [retrieval pipelines that are scored](#p-rag-eval-engine), not guessed.",
   ],
   /** Newest first. `to: null` marks the current one, drawn in the accent colour. */
   education: [

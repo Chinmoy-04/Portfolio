@@ -141,7 +141,8 @@ test("Skip to projects moves keyboard focus to the project list", async ({ page,
   await expect(page.getByRole("link", { name: "Skip to projects" })).toBeFocused();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  await expect(page.locator(`#p-${projects[0].slug} h3 button`)).toBeFocused();
+  // The filters come first, then the rows.
+  await expect(page.locator("#projects button").first()).toBeFocused();
 });
 
 test("the Enter button comes right after the top bar in tab order", async ({ page, isMobile }) => {
@@ -352,6 +353,8 @@ test("the quiet field compiles only the scene it shows, and looks the same for i
     await page.goto(`/?intro=none&${query}#projects`);
     await expect(page.locator("html")).toHaveAttribute("data-one-scene", "true");
     await expect(field).toBeVisible();
+    // The figure stands in the same part of the page.
+    await page.addStyleTag({ content: ".figure-stage { visibility: hidden }" });
     // The left half of the first screen of the list, once the field has drawn.
     const shot = () => page.screenshot({ clip: { x: 0, y: 80, width: 200, height: 400 } });
     await expect
@@ -395,14 +398,17 @@ test("on a phone the email stays on one line and links are easy to hit", async (
     }));
     expect(height, `${width} px`).toBeLessThan(lineHeight * 1.5);
   }
-  // A little above the text still hits the link.
-  const cv = page.locator("#contact a.link", { hasText: "CV" });
-  const box = (await cv.boundingBox())!;
+  for (const link of await page.locator("#contact .btn").all())
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // A little above the text of a plain link still hits it.
+  const code = page.locator("#projects a.link").first();
+  await code.scrollIntoViewIfNeeded();
+  const box = (await code.boundingBox())!;
   const hit = await page.evaluate(
-    ([x, y]) => document.elementFromPoint(x, y)?.closest("a")?.textContent,
+    ([x, y]) => document.elementFromPoint(x, y)?.closest("a")?.getAttribute("href"),
     [box.x + box.width / 2, box.y - 6],
   );
-  expect(hit).toBe("CV");
+  expect(hit).toBe(await code.getAttribute("href"));
 });
 
 test("losing the WebGL context leaves the visitor at the projects, not at the end", async ({
