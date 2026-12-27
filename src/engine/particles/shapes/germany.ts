@@ -64,6 +64,7 @@ export const germany: Shape = (count) => {
   const map = new Solid();
   // How much of its cell a column fills. A phone's characters are too coarse for wide gaps.
   const fill = count > 20_000 ? 0.8 : 0.92;
+  const phone = count < 10_000;
   MAP.forEach((line, row) => {
     [...line].forEach((state, col) => {
       const top = height(row, col);
@@ -72,7 +73,9 @@ export const germany: Shape = (count) => {
       const y = -row * 1.5 * R;
       const accent = FLAGGED.includes(state);
       // The top gets brighter with its height, so the levels also read from above.
-      const shade = (0.05 + 0.16 * top) * (accent ? 0.7 : 1);
+      // In steeper steps on a phone, where the gaps between columns do not show.
+      const level = phone ? 0.013 * top ** 3 : 0.05 + 0.16 * top;
+      const shade = level * (accent ? 0.7 : 1);
       // Corner k, from the right-hand upper corner round to the left.
       const corner = (k: number, z: number): Vec3 => {
         const a = ((k + 0.5) * Math.PI) / 3;

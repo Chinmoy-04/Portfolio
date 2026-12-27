@@ -28,6 +28,10 @@ const pentagon = (r: number) => [0, 1, 2, 3, 4].map((i) => at(i, r));
 
 export const scoreRadar: Shape = (count) => {
   const chart = new Solid();
+  // A phone's characters are as thick as the lines, so there the page is drawn
+  // fainter and the web is only its outer ring: the scores stay the clearest part.
+  const phone = count < 10_000;
+  const line = phone ? 0.55 : 1.7;
 
   // The stack, top page first. Only what shows of a lower page is built.
   [
@@ -63,8 +67,9 @@ export const scoreRadar: Shape = (count) => {
       const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
       const n = rolled([(q[1] - p[1]) / l, (p[0] - q[0]) / l]);
       chart.quad(place(p, z - PAGE), place(q, z - PAGE), place(q, z), place(p, z), { tone: 0.6 });
-      chart.edge(place(p, z), place(q, z), [n[0], n[1], 1]);
-      if (i === 2) chart.edge(place(p, z - PAGE), place(q, z - PAGE), [n[0], n[1], -1]);
+      chart.edge(place(p, z), place(q, z), [n[0], n[1], 1], { tone: line });
+      if (i === 2)
+        chart.edge(place(p, z - PAGE), place(q, z - PAGE), [n[0], n[1], -1], { tone: line });
       if (i) {
         const inner = ([x, y]: Vec2): Vec2 => [x * 0.84, y * 0.84];
         chart.quad(place(p, z), place(q, z), place(inner(q), z), place(inner(p), z), {
@@ -87,7 +92,9 @@ export const scoreRadar: Shape = (count) => {
   ]) {
     const [y0, y1, x0] = [y - 0.035, y + 0.035, -0.76];
     chart
-      .quad([x0, y0, 0.02], [end, y0, 0.02], [end, y1, 0.02], [x0, y1, 0.02])
+      .quad([x0, y0, 0.02], [end, y0, 0.02], [end, y1, 0.02], [x0, y1, 0.02], {
+        tone: phone ? 0.6 : 1,
+      })
       .edge([x0, y0, 0.02], [end, y0, 0.02], [0, 0, 1], { tone: 1 })
       .edge([x0, y1, 0.02], [end, y1, 0.02], [0, 0, 1], { tone: 1 });
   }
@@ -104,8 +111,8 @@ export const scoreRadar: Shape = (count) => {
 
   // The web: two rings and five spokes.
   chart.extrude(pentagon(R), 0, 0.12, { density: 1.3 }, [pentagon(R - 0.075)]);
-  chart.extrude(pentagon(R * 0.36), 0, 0.08, {}, [pentagon(R * 0.36 - 0.05)]);
-  for (let i = 0; i < 5; i++) {
+  if (!phone) chart.extrude(pentagon(R * 0.36), 0, 0.08, {}, [pentagon(R * 0.36 - 0.05)]);
+  for (let i = 0; i < 5 && !phone; i++) {
     const [p, q] = [at(i, 0.02), at(i, R - 0.05)];
     chart.tube([...p, 0.04], [...q, 0.04], 0.02, 0.02, { tone: 0.6 });
   }
