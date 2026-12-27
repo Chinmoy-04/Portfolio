@@ -450,3 +450,33 @@ test("the home page prints without its chapters, and every button can be read", 
   await expect(demo).toHaveCSS("color", "rgb(17, 17, 17)");
   await expect(demo).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 });
+
+test("the sound stops when the page is left from inside a chapter", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones have no sound");
+  // Notes the first gain node, which carries the background sound.
+  await page.addInitScript(() => {
+    const create = AudioContext.prototype.createGain;
+    AudioContext.prototype.createGain = function () {
+      const node = create.call(this);
+      Object.assign(window, { __bed: (window as unknown as { __bed?: GainNode }).__bed ?? node });
+      return node;
+    };
+  });
+  const level = () =>
+    page.evaluate(() => (window as unknown as { __bed?: GainNode }).__bed?.gain.value ?? 0);
+  await page.goto("/work");
+  await page
+    .getByRole("navigation", { name: "Primary" })
+    .getByRole("link", { name: "Full site" })
+    .click();
+  await expect(page.locator(".hero-poster")).toHaveCSS("opacity", "0", { timeout: 15_000 });
+  await page.mouse.click(700, 400);
+  await page.evaluate(
+    (id) => document.getElementById(id)!.scrollIntoView(),
+    `chapter-${firstChapter.slug}`,
+  );
+  await expect.poll(level).toBeGreaterThan(0.05);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/work$/);
+  await expect.poll(level).toBeLessThan(0.005);
+});

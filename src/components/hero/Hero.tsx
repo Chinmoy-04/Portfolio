@@ -822,6 +822,7 @@ export function Hero() {
       enterRef.current = null;
       lockScroll(false);
       sound.riserStop();
+      sound.update(0, 0);
       trigger.kill();
       visibility.disconnect();
       field?.dispose();
