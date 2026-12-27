@@ -9,7 +9,7 @@ import { domainLabels, heroProjects } from "@/content/projects";
 import { siteConfig } from "@/content/site.config";
 import type { ParticleField } from "@/engine/particles/ParticleField";
 import { sound } from "@/engine/sound";
-import { getLenis, scrollToElement, setScrollHold } from "@/lib/scroll";
+import { getLenis, scrollToElement, setScrollHold, syncLenis } from "@/lib/scroll";
 import { ensureIntro, enterGate, heroLive, introVariant } from "./intro";
 
 /*
@@ -609,7 +609,7 @@ export function Hero() {
     // Past the stretched cap, CSS has cleared the counter already: no button.
     // A link to somewhere on the page (#p-<slug>, #projects) skips it too.
     const hash = window.location.hash.slice(1);
-    const hashTarget = hash ? document.getElementById(decodeURIComponent(hash)) : null;
+    const hashTarget = hash ? document.getElementById(hash) : null;
     const deepLink = hashTarget !== null && hashTarget !== section;
     let gate = counterIntro && !deepLink && performance.now() < GATE_CAP_MS ? enterGate() : "none";
     if (gate === "none") delete document.documentElement.dataset.enter;
@@ -629,6 +629,7 @@ export function Hero() {
       if (isStatic) return;
       isStatic = true;
       cancelled = true;
+      const bottom = section.getBoundingClientRect().bottom;
       const root = document.documentElement;
       delete root.dataset.hero;
       delete root.dataset.enter;
@@ -647,6 +648,18 @@ export function Hero() {
         el?.style.removeProperty("opacity");
         el?.style.removeProperty("transform");
         el?.style.removeProperty("pointer-events");
+      }
+      // The chapters are gone. A visitor in one of them lands on the project
+      // list; one further down stays where they were.
+      if (bottom <= 0) {
+        window.scrollBy({
+          top: section.getBoundingClientRect().bottom - bottom,
+          behavior: "instant",
+        });
+        syncLenis();
+      } else if (spans >= 1) {
+        const list = document.getElementById("projects");
+        if (list) scrollToElement(list, { immediate: true });
       }
       ScrollTrigger.refresh();
     };
@@ -968,7 +981,7 @@ export function Hero() {
               <a
                 href={`#p-${p.slug}`}
                 onFocus={() => reveal(p.slug, chapterRefs.current[i])}
-                // Seven links share the visible text; the label tells them apart.
+                // All chapters share the visible text; the label tells the links apart.
                 aria-label={`Read the project: ${p.name}`}
                 className="link type-label mt-8 inline-block"
               >

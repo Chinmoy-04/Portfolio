@@ -261,7 +261,7 @@ void main() {
     float crest = pow(max(dot(n, normalize(vec3(-0.6, 0.6, -0.55))), 0.0), 2.5);
     float haze = exp(-max(dist - 7.0, 0.0) * 0.11);
     float screen = p.y / (away * uSlope.y);
-    float clear = mix(0.1, 1.0, smoothstep(uGroundClear - 0.45, uGroundClear + 0.12, screen));
+    float clear = mix(0.05, 1.0, smoothstep(uGroundClear - 0.45, uGroundClear + 0.12, screen));
     vec2 d = at - uPeak.xy;
     amber = uPeak.z * smoothstep(0.3, 0.45, exp(-length(d) / PEAK_SIZE));
     loose = uGroundLight * clear * (0.02 + 1.6 * crest * haze + 0.15 * amber);

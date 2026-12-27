@@ -14,7 +14,7 @@ The site is also a plain recruiter tool. The project list is server-rendered HTM
 
 Everything that moves runs on the GPU. Each frame the CPU hands the shaders a single number, scroll progress, plus the time.
 
-1. **Particles.** Each project's emblem (an SVG, a procedural generator, or plain text) is sampled once into a point cloud and stored as rows of a floating-point texture. In the chaos state, particles ride a curl-noise flow field, so the noise looks alive rather than static. A vertex shader blends every particle between chaos and its emblem position, with a per-particle delay so the shape assembles in a wave.
+1. **Particles.** Each project's emblem (a 3D shape built in code, an SVG, or plain text) is sampled once into a point cloud and stored as rows of a floating-point texture. In the chaos state, particles ride a curl-noise flow field, so the noise looks alive rather than static. A vertex shader blends every particle between chaos and its emblem position, with a per-particle delay so the shape assembles in a wave.
 2. **ASCII pass.** The particles render to an offscreen target. A second pass runs one fragment per character cell, reads the brightness under it and picks a glyph from a luminance ramp. A third pass stamps glyphs from a pre-baked atlas in off-white, or amber for flagged particles. Cost scales with the number of cells, not with pixels or particles.
 3. **Pointer response.** A small displacement texture stores how far each cell's image is pulled toward the cursor. The pull springs back over time and leaves a sparse glyph trail. Touch devices skip it.
 
@@ -73,7 +73,7 @@ src/
 │  └─ site.config.ts    opening, accent, chapter height, feature switches
 ├─ components/          hero, project list, sections, nav, cursor, sound toggle
 └─ engine/              framework-free three.js code, no React
-   ├─ particles/        emblem sampling, generators, morph shader
+   ├─ particles/        3D shapes, emblem sampling, morph shader
    ├─ ascii/            glyph atlas, cell and post passes
    ├─ pointer/          displacement field
    ├─ quality.ts        device tiers and automatic quality drop

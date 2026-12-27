@@ -118,8 +118,10 @@ function ProjectRow({
         <span className="type-h2 group-hover:text-accent min-w-0 transition-colors duration-200">
           {project.name}
         </span>
-        <span className="type-label text-accent">{domainLabels[project.domain]}</span>
-        <span className="type-label text-dim">{project.year}</span>
+        <span className="type-label flex gap-x-4">
+          <span className="text-accent">{domainLabels[project.domain]}</span>{" "}
+          <span className="text-dim">{project.year}</span>
+        </span>
       </span>
       <span className="text-muted mt-2 block max-w-[62ch]">{project.oneLine}</span>
     </>

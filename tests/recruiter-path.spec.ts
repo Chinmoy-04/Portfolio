@@ -371,3 +371,82 @@ test("the quiet field compiles only the scene it shows, and looks the same for i
   const cut = await picture("cut");
   expect(cut.equals(await picture("whole"))).toBe(true);
 });
+
+test("a broken hash in the address does not stop the hero", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/?intro=none#100%");
+  await expect(page.locator(".hero-poster")).toHaveCSS("opacity", "0", { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+test("on a phone the email stays on one line and links are easy to hit", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "touch layout");
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/?intro=none#contact");
+    const email = page.locator("#contact a[href^='mailto:']");
+    const { height, lineHeight } = await email.evaluate((el) => ({
+      height: el.getBoundingClientRect().height,
+      lineHeight: parseFloat(getComputedStyle(el).lineHeight),
+    }));
+    expect(height, `${width} px`).toBeLessThan(lineHeight * 1.5);
+  }
+  // A little above the text still hits the link.
+  const cv = page.locator("#contact a.link", { hasText: "CV" });
+  const box = (await cv.boundingBox())!;
+  const hit = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x, y)?.closest("a")?.textContent,
+    [box.x + box.width / 2, box.y - 6],
+  );
+  expect(hit).toBe("CV");
+});
+
+test("losing the WebGL context leaves the visitor at the projects, not at the end", async ({
+  page,
+}) => {
+  const loseContext = () =>
+    page
+      .locator(".hero-canvas")
+      .evaluate((el: HTMLCanvasElement) =>
+        el.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext(),
+      );
+  // In a chapter: the list comes up in its place.
+  await page.goto("/?intro=none");
+  await expect(page.locator(".hero-poster")).toHaveCSS("opacity", "0", { timeout: 15_000 });
+  await page.evaluate(
+    (id) => document.getElementById(id)!.scrollIntoView(),
+    `chapter-${lastChapter.slug}`,
+  );
+  await loseContext();
+  await expect(page.locator("html")).not.toHaveAttribute("data-hero", "live");
+  await expect.poll(() => topOf(page, "#projects")).toBe(LANDING);
+
+  // Below the hero: nothing moves.
+  await page.goto("/?intro=none&again#stack");
+  await expect(page.locator(".hero-poster")).toHaveCSS("opacity", "0", { timeout: 15_000 });
+  await expect.poll(() => topOf(page, "#stack")).toBe(LANDING);
+  await loseContext();
+  await expect(page.locator("html")).not.toHaveAttribute("data-hero", "live");
+  await page.waitForTimeout(500);
+  expect(Math.abs((await topOf(page, "#stack")) - LANDING)).toBeLessThanOrEqual(1);
+});
+
+test("the home page prints without its chapters, and every button can be read", async ({
+  page,
+}) => {
+  await page.goto("/?intro=none");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("heading", { name: "Chinmoy Jyoti Bora", level: 1 })).toBeVisible();
+  const hero = page.getByRole("region", { name: "Introduction" });
+  expect(await hero.evaluate((el) => el.clientHeight / window.innerHeight)).toBeLessThan(1);
+  await expect(hero.getByRole("article")).toHaveCount(0);
+
+  await page.goto("/work");
+  const demo = page.locator(".btn-primary").first();
+  await expect(demo).toHaveCSS("color", "rgb(17, 17, 17)");
+  await expect(demo).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});

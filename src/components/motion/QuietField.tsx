@@ -155,7 +155,7 @@ export function QuietField({ regionRef }: { regionRef: React.RefObject<HTMLEleme
   }, [regionRef]);
 
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
+    <div aria-hidden="true" className="no-print pointer-events-none absolute inset-0 z-0">
       <div ref={canvasHost} className="sticky top-0 h-[100dvh] w-full" />
     </div>
   );

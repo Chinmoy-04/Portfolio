@@ -15,7 +15,7 @@ export function Contact() {
 
         <a
           href={`mailto:${profile.links.email}`}
-          className="font-display hover:text-accent mt-10 inline-block text-[clamp(1.4rem,0.6rem+3.6vw,3.75rem)] leading-tight font-extrabold tracking-tight break-all [font-stretch:110%] transition-colors"
+          className="font-display hover:text-accent mt-10 inline-block text-[clamp(1rem,min(5.7vw,0.6rem+3.6vw),3.75rem)] leading-tight font-extrabold tracking-tight break-all [font-stretch:110%] transition-colors"
         >
           {profile.links.email}
         </a>

@@ -394,6 +394,17 @@ body {
   color: var(--accent);
   text-decoration-color: var(--accent);
 }
+/* On touch screens a link answers to a finger that lands a little beside it. */
+@media screen and (pointer: coarse) {
+  .link {
+    position: relative;
+  }
+  .link::after {
+    content: "";
+    position: absolute;
+    inset: -0.5rem;
+  }
+}
 
 /* Hero progress rail: one tick per chapter, the active one amber. Names show on hover and focus. */
 .rail-tick {
@@ -477,6 +488,35 @@ body {
   .nav-bar,
   .no-print {
     display: none !important;
+  }
+  /* The hero prints as the name alone, not as the length of its chapters. */
+  .hero,
+  .hero-stage {
+    position: relative;
+    height: auto;
+  }
+  .hero-stage > :not(:has(.hero-opening)),
+  .hero-chapter,
+  .hero-anchor {
+    display: none !important;
+  }
+  .hero-opening {
+    position: relative;
+    inset: auto;
+    padding-bottom: 3rem;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .hero-name,
+  .hero-sub {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  /* Printed like the other buttons: browsers may leave out backgrounds. */
+  .btn-primary {
+    background: none;
+    border-color: var(--line);
+    color: var(--text);
   }
   .project-panel {
     grid-template-rows: 1fr !important;
