@@ -328,3 +328,46 @@ test("the quiet field is ready before the list is reached, so a jump lands on it
     })
     .toBe(false);
 });
+
+test("the quiet field compiles only the scene it shows, and looks the same for it", async ({
+  page,
+}) => {
+  // Undoes QuietField's constants when asked to, and notes that they were there.
+  await page.addInitScript(() => {
+    const set = WebGL2RenderingContext.prototype.shaderSource;
+    WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
+      if (source.includes("uClearMapOn")) {
+        const cut = ["uScene", "uHoverMode"].every((n) => source.includes(`const int ${n} = `));
+        document.documentElement.dataset.oneScene = String(cut);
+        if (location.search.includes("whole"))
+          source = source.replace(/const int (uScene|uHoverMode) = \d+;/g, "uniform int $1;");
+      }
+      set.call(this, shader, source);
+    };
+  });
+  // One still frame, so the two pictures can be compared.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const field = page.locator("canvas[data-ascii-kit]");
+  const picture = async (query: string) => {
+    await page.goto(`/?intro=none&${query}#projects`);
+    await expect(page.locator("html")).toHaveAttribute("data-one-scene", "true");
+    await expect(field).toBeVisible();
+    // The left half of the first screen of the list, once the field has drawn.
+    const shot = () => page.screenshot({ clip: { x: 0, y: 80, width: 200, height: 400 } });
+    await expect
+      .poll(
+        async () => {
+          const shown = await shot();
+          await field.evaluate((el) => (el.style.visibility = "hidden"));
+          const hidden = await shot();
+          await field.evaluate((el) => (el.style.visibility = ""));
+          return shown.equals(hidden);
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(false);
+    return shot();
+  };
+  const cut = await picture("cut");
+  expect(cut.equals(await picture("whole"))).toBe(true);
+});

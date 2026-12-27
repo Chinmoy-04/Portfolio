@@ -1,6 +1,6 @@
 import type { Emblem } from "@/content/projects";
 import { sampleGenerator } from "./generators";
-import { type Cloud, sampleSvg, sampleText } from "./sample";
+import { type Cloud, pause, sampleSvg, sampleText } from "./sample";
 import { shapes } from "./shapes";
 
 export type EmblemSource = {
@@ -9,9 +9,6 @@ export type EmblemSource = {
   name: string;
   accentRegion?: string;
 };
-
-/** Each emblem is sampled in a task of its own, so the page stays responsive however many there are. */
-const ownTask = () => new Promise((resolve) => setTimeout(resolve));
 
 /** Half the thickness given to a flat drawing, against half its longer side */
 const DEPTH = 0.12;
@@ -22,6 +19,8 @@ const TEXT_DEPTH = 0.07;
  * Samples any emblem kind from projects.ts into a cloud of `count` points. Every
  * kind comes out solid, with depth and normals, so a project needs no shape of
  * its own to get a 3D chapter. `plain` keeps text flat and unlit, for the openings.
+ * Each emblem is sampled in a task of its own (pause), so the page stays
+ * responsive however many there are.
  */
 export async function loadEmblem(
   { emblem, name, accentRegion }: EmblemSource,
@@ -40,7 +39,7 @@ export async function loadEmblem(
 ): Promise<Cloud> {
   switch (emblem.kind) {
     case "shape":
-      await ownTask();
+      await pause();
       return shapes[emblem.id](count);
     case "svg":
       return sampleSvg(emblem.src, count, {
@@ -49,14 +48,14 @@ export async function loadEmblem(
         depth: emblem.depth ?? DEPTH,
       });
     case "generator":
-      await ownTask();
+      await pause();
       return sampleGenerator(emblem.id, count, { solid: true, depth: DEPTH });
     case "text":
       // The canvas falls back to another face silently if the font is not loaded yet.
       // Only the first family is awaited: next/font's fallback face is
       // local("Arial"), which phones without Arial fail to load, rejecting the call.
       if (fontFamily) await document.fonts.load(`900 160px ${fontFamily.split(",")[0]}`);
-      await ownTask();
+      await pause();
       // A chapter sets one word per line, so a long name still fills its place.
       return plain
         ? sampleText(name, count, { fontFamily, fontStretch, align })

@@ -1,3 +1,4 @@
+import { pause } from "../sample";
 import { type Finish, Solid, unit, type Vec3 } from "./solid";
 import type { Shape } from "./index";
 
@@ -239,11 +240,9 @@ function skinPatches() {
   return patches;
 }
 
-/** The hand takes longest to build of all shapes, so it leaves room for the page in between. */
-const pause = () => new Promise((resolve) => setTimeout(resolve));
-
 export const openHand: Shape = async (count) => {
   const patches = skinPatches();
+  // The hand takes longest to build of all shapes, so it leaves room for the page in between.
   await pause();
   const hand = new Solid();
   const normals = new Map<Vec3, Vec3>();
@@ -279,6 +278,5 @@ export const openHand: Shape = async (count) => {
       };
     hand.quad(...corners, finish, n);
   }
-  await pause();
   return hand.turn(0.24, 0, 0.03).cloud(count);
 };

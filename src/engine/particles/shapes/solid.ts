@@ -1,5 +1,5 @@
 import { ShapeUtils, Vector2 } from "three";
-import { type Cloud, makeRng } from "../sample";
+import { type Cloud, makeRng, pause } from "../sample";
 
 /*
   Builder for 3D shapes (docs/UPGRADE.md, "How to write a shape"). A shape adds
@@ -32,6 +32,8 @@ export type Finish = {
 const TAU = Math.PI * 2;
 /** An edge takes the points of a strip this wide, as a share of the shape's size */
 const EDGE = 0.02;
+/** Sampling pauses after this long, in ms, so a slow device can paint in between */
+const SLICE_MS = 12;
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: Vec3, b: Vec3): Vec3 => [
@@ -279,9 +281,12 @@ export class Solid {
   /**
    * Samples `count` points. The posed shape is centred and scaled so the
    * longer of its width and height spans -1 to 1. The points follow a
-   * low-discrepancy sequence, so any prefix covers the shape evenly.
+   * low-discrepancy sequence, so any prefix covers the shape evenly. Building
+   * the shape was one task; this runs in tasks of its own.
    */
-  cloud(count: number, seed = 1): Cloud {
+  async cloud(count: number, seed = 1): Promise<Cloud> {
+    await pause();
+    let began = performance.now();
     const { patches, triangle, areas, edges, finishes } = this;
     const m = poseMatrix(this.pose);
     const min = [Infinity, Infinity, Infinity];
@@ -319,6 +324,10 @@ export class Solid {
     const normals = new Float32Array(count * 4);
     // Plain numbers from here on: this runs once per particle.
     for (let i = 0; i < count; i++) {
+      if (i % 2000 === 0 && performance.now() - began > SLICE_MS) {
+        await pause();
+        began = performance.now();
+      }
       // R2 sequence (Martin Roberts): the plane's version of golden-ratio steps.
       const u = ((s1 + i * 0.7548776662466927) % 1) * total;
       const v = (s2 + i * 0.5698402909980532) % 1;

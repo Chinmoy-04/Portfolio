@@ -21,7 +21,7 @@ import {
 import { AsciiPass, type AsciiSettings } from "../ascii/AsciiPass";
 import { TurnControl } from "../pointer/TurnControl";
 import { FrameMonitor, lowerTier, TIERS, type Tier } from "../quality";
-import { makeRng, type Cloud } from "./sample";
+import { makeRng, pause, type Cloud } from "./sample";
 import { fragmentShader, vertexShader } from "./shaders";
 import { atlasLayout, packTargets } from "./targets";
 
@@ -114,9 +114,6 @@ const SOLID_COVER = 1.75;
 const GROUND_COVER = 1.35;
 /** Distance from the camera to the ground's amber peak */
 const PEAK_AT = 8;
-
-/** Lets the browser paint and handle input before the next piece of work. */
-const pause = () => new Promise((resolve) => setTimeout(resolve));
 
 /*
   One canvas of morphing particles. Plain three.js, no React. The owner calls

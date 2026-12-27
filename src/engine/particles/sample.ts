@@ -19,6 +19,9 @@
 
 export type Cloud = { points: Float32Array; normals?: Float32Array };
 
+/** Lets the browser paint and handle input before the next piece of work. */
+export const pause = () => new Promise((resolve) => setTimeout(resolve));
+
 export type Rng = () => number;
 
 /** Small seeded generator (mulberry32), so a reload gives the same emblem. */

@@ -15,15 +15,43 @@ type Rect = { left: number; top: number; width: number; height: number };
   motion, and leaves the page untouched without WebGL2.
 
   It is mounted with the page, not on approach (`lazy: false`): "View projects"
-  arrives in one frame, and on a first visit the browser needs seconds to
-  compile the shaders. The first paint then freezes every canvas for a second or
-  two while the graphics driver finishes, and browsers put that off until the
-  field is shown. warmUp gets it done while the hero stands still. With the
-  shaders cached, both take no time.
+  arrives in one frame, and on a first visit the browser must compile the
+  shaders first. On Windows it compiles the field's shader once more at the first
+  paint, which freezes every canvas meanwhile, and puts that off until the field
+  is shown. oneScene keeps both short, and warmUp gets the second one done behind
+  the opening's counter, or else while the page stands still. With the shaders
+  cached, both take no time.
 */
 
 /** How long the page must be still before warmUp, in ms: longer than the counter's dissolve runs on after the headline shows (Hero.tsx). */
 const STILL_MS = 2000;
+
+/*
+  The library's shader holds all of its 14 scenes and every pointer effect, and
+  picks by uniform, so the browser compiles all of them: over 2 s of freeze on a
+  first visit, against 0.3 s for the one scene in use. This runs `mount` with
+  those two choices written into the shader as constants. The picture is the
+  same. If a later version of the library words its shader differently, nothing
+  is replaced and only the time is lost (tests/recruiter-path.spec.ts notices).
+*/
+const CHOICES = [
+  ["uniform int uScene;", "const int uScene = 4;"], // drift
+  ["uniform int uHoverMode;", "const int uHoverMode = 0;"], // none, as `cursor: false`
+];
+function oneScene<T>(mount: () => T): T {
+  const gl = WebGL2RenderingContext.prototype;
+  const original = gl.shaderSource;
+  gl.shaderSource = function (shader, source) {
+    for (const [from, to] of CHOICES) source = source.replace(from, to);
+    original.call(this, shader, source);
+  };
+  try {
+    return mount();
+  } finally {
+    gl.shaderSource = original;
+  }
+}
+
 export function QuietField({ regionRef }: { regionRef: React.RefObject<HTMLElement | null> }) {
   const canvasHost = useRef<HTMLDivElement>(null);
 
@@ -83,8 +111,10 @@ export function QuietField({ regionRef }: { regionRef: React.RefObject<HTMLEleme
     const warmUp = () => {
       if (cancelled) return;
       const { intro, introRevealed } = document.documentElement.dataset;
-      if (intro === "counter" && introRevealed === undefined) movedAt = performance.now();
-      if (performance.now() - movedAt < STILL_MS) {
+      const opening = intro === "counter" && introRevealed === undefined;
+      const counting = opening && !document.querySelector(".intro-counter.is-done");
+      if (opening) movedAt = performance.now();
+      if (!counting && performance.now() - movedAt < STILL_MS) {
         timer = setTimeout(warmUp, 250);
         return;
       }
@@ -95,18 +125,20 @@ export function QuietField({ regionRef }: { regionRef: React.RefObject<HTMLEleme
     import("asciify-engine/kit")
       .then(({ background, drift }) => {
         if (cancelled) return;
-        handle = background(host, {
-          preset: drift,
-          ink: "--field-ink",
-          accent: "--muted",
-          lazy: false,
-          cursor: false,
-          opacity: 0.55,
-          clear: rects,
-          clearPadding: 6,
-          clearSoftness: 20,
-          clearStrength: 0.95,
-        });
+        handle = oneScene(() =>
+          background(host, {
+            preset: drift,
+            ink: "--field-ink",
+            accent: "--muted",
+            lazy: false,
+            cursor: false,
+            opacity: 0.55,
+            clear: rects,
+            clearPadding: 6,
+            clearSoftness: 20,
+            clearStrength: 0.95,
+          }),
+        );
         handle.field?.ready.then(warmUp, () => {});
       })
       .catch(() => {
