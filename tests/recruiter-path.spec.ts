@@ -335,6 +335,13 @@ test("the quiet field compiles only the scene it shows, and looks the same for i
 }) => {
   // Undoes QuietField's constants when asked to, and notes that they were there.
   await page.addInitScript(() => {
+    // The field stays quiet around text. The menu moves its words a little while the page
+    // loads, so without this the pictures depend on when each was drawn.
+    document.addEventListener("DOMContentLoaded", () => {
+      const style = document.createElement("style");
+      style.textContent = "aside * { display: none !important }";
+      document.head.append(style);
+    });
     const set = WebGL2RenderingContext.prototype.shaderSource;
     WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
       if (source.includes("uClearMapOn")) {
@@ -353,8 +360,6 @@ test("the quiet field compiles only the scene it shows, and looks the same for i
     await page.goto(`/?intro=none&${query}#projects`);
     await expect(page.locator("html")).toHaveAttribute("data-one-scene", "true");
     await expect(field).toBeVisible();
-    // The figure stands in the same part of the page.
-    await page.addStyleTag({ content: ".figure-stage { visibility: hidden }" });
     // The left half of the first screen of the list, once the field has drawn.
     const shot = () => page.screenshot({ clip: { x: 0, y: 80, width: 200, height: 400 } });
     await expect

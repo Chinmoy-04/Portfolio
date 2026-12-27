@@ -66,7 +66,7 @@ German Air's column heights must come from real data or be equal; do not make up
 
 ## The page below the hero (session 9)
 
-Not live until the owner has checked it. The hero does not change.
+Live since 27 Dec 2026, after the owner's check. The hero did not change.
 
 - **The figure.** One small canvas with the chapters' own shapes goes with the visitor. On wide screens it stands in the left column and shows the project being read or pointed at; on narrow ones it stands in the open row. In Contact it is a landscape like the opening's, out of which an @ gathers. It reuses the points the hero has already sampled, starts only when the visitor comes near, and draws only while it is on screen.
 - **Projects.** Each row names its first skills. Filters by field, with counts, come from `projects.ts`.
@@ -139,7 +139,7 @@ Each session does only its own row, and ticks it here with the date and one or t
 | 6   | Whole-site check: phone, fallbacks, accessibility, performance, code review                            | all                                                                                                          | 2–5   | Done 27 Dec 2026. The freeze on a first visit is gone (longest stop after Enter from about 2.3 s to under 0.1 s, median of cold starts), and the quiet field is ready within a second of a first load. No shape takes over 100 ms per load task at 4x CPU throttle; total load work is down by about a third. Radar and map are clearer on phones. Fixed on the way: a lost WebGL context, a broken hash, sound after leaving the page, print, phone tap targets, contrast. Two made-up projects worked from the template alone. Still open: real phones were not measured. |
 | 7   | Level 3 preview at `/lab/level-3`                                                                      | `src/app/lab/level-3/`                                                                                       | 6     | Built 27 Dec 2026, kept local. Branch `claude/upgrade-7-level-3-94bd26`, not merged, not pushed. If it is ever used: Rerank context precision in the radar demo must read 0.70, not 0.71. |
 | 8   | Level 4 preview at `/lab/level-4`                                                                      | `src/app/lab/level-4/`                                                                                       | 6     | Built 27 Dec 2026, kept local. Branch `claude/upgrade-8-level-4-6a35e7`, not merged, not pushed. |
-| 9   | Project section and everything below it: a 3D figure beside the list, filters, skills with evidence, About, Contact | `src/components/figure/`, `src/components/projects/`, `src/components/sections/` | 6 | Built 27 Dec 2026, waiting for the owner's local check. Branch `claude/upgrade-9-lower-page`, not pushed. |
+| 9   | Project section and everything below it: a 3D figure beside the list, filters, skills with evidence, About, Contact | `src/components/figure/`, `src/components/projects/`, `src/components/sections/` | 6 | Done 27 Dec 2026. The hero is unchanged. The page still runs at about 155 to 165 frames a second on the owner's laptop (160 to 165 before), and JavaScript is up 4 KB gzipped; the longest frame after "View projects" is 73 to 97 ms instead of 55. `/work` has the new open rows too. Checked with two made-up projects, since removed. Still open: real phones were not measured. |
 
 1 and 2 run at the same time, then 3, 4 and 5, then 6, then 7 and 8, then 9.
 
