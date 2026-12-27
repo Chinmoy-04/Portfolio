@@ -282,16 +282,31 @@ test("blocks below the hero appear once reached, and never hide under reduced mo
   await expect(page.locator("[data-wait]")).toHaveCount(0);
 });
 
-test("the cursor frame lets go of the Enter button once it is gone", async ({ page, isMobile }) => {
+test("the cursor lets go of the Enter button once it is gone", async ({ page, isMobile }) => {
   test.skip(isMobile, "no custom cursor on touch");
   await page.goto("/?intro=counter&enter=after");
   const enter = page.getByRole("button", { name: "Enter", exact: true });
   await expect(enter).toBeVisible({ timeout: 12_000 });
   await enter.hover();
-  const frame = page.locator(".cursor-frame");
-  await expect(frame).toHaveAttribute("data-state", "link");
+  const cursor = page.locator(".cursor-layer");
+  await expect(cursor).toHaveAttribute("data-state", "link");
   await enter.click();
-  await expect(frame).not.toHaveAttribute("data-state", "link");
+  await expect(cursor).not.toHaveAttribute("data-state", "link");
+});
+
+test("the cursor takes the place of a button's border only while it is there", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "no custom cursor on touch");
+  await page.goto("/?intro=none#projects");
+  const chip = page.locator("#projects .chip").nth(1);
+  const border = () => chip.evaluate((el) => getComputedStyle(el).borderTopColor);
+  const own = await border();
+  await chip.hover();
+  await expect.poll(border).toBe("rgba(0, 0, 0, 0)");
+  await page.mouse.move(5, 300);
+  await expect.poll(border).toBe(own);
 });
 
 test("the quiet field is ready before the list is reached, so a jump lands on it", async ({
