@@ -14,6 +14,7 @@ Where the two disagree, this file wins.
 - A button that is always at the top and goes to the project section **immediately**.
 - Chapters are **not** small demos. That was judged too heavy. They are good 3D objects you can turn and touch.
 - "Level 3" (chapters as demos) and "level 4" (one continuous world) are wanted later, as **previews to look at**. They do not go into the home page.
+- Decided 27 Dec 2026, after seeing both previews: **the home page keeps its present form.** The previews stay on the owner's computer and are not pushed. The project section and everything below it get another round (session 9).
 - Work is split into small sessions. No pull requests: push to `main`, but only after the owner has checked the result locally and said yes.
 
 ## What must not change
@@ -62,6 +63,17 @@ One canvas, one `Points` object, the same morph and ASCII pass. What changes is 
 | 8   | Bottle Inspection      | A turned glass bottle                                   | The inspected band            |
 
 German Air's column heights must come from real data or be equal; do not make up a pattern that looks like data.
+
+## The page below the hero (session 9)
+
+Not live until the owner has checked it. The hero does not change.
+
+- **The figure.** One small canvas with the chapters' own shapes goes with the visitor. On wide screens it stands in the left column and shows the project being read or pointed at; on narrow ones it stands in the open row. In Contact it is a landscape like the opening's, out of which an @ gathers. It reuses the points the hero has already sampled, starts only when the visitor comes near, and draws only while it is on screen.
+- **Projects.** Each row names its first skills. Filters by field, with counts, come from `projects.ts`.
+- **Stack.** One cell per project beside each skill, filled where that project's `stack` names it. Selecting a skill lists those projects. A skill that no listed project names has no cells: do not invent evidence.
+- **About.** The portrait develops out of characters, and phrases in the text link to the projects that show them.
+- **Contact.** Copy email, LinkedIn, GitHub and CV as buttons.
+- A new project still needs one entry and nothing else: figure, filters and cells follow from it.
 
 ## How to write a shape
 
@@ -125,10 +137,11 @@ Each session does only its own row, and ticks it here with the date and one or t
 | 4   | Shapes B: Air Gesture, German Air, Bottle Inspection                                                   | their own files in `shapes/`                                                                                 | 1     | Done 27 Dec 2026. The hand is one rounded skin with amber fingertips and no brackets, Germany is 134 columns as tall as each state's real mean NO₂ (the three highest are amber), and the bottle is a fluted longneck with an amber inspection band and its own eighth chapter. Frame time is unchanged and JavaScript is up 5.6 KB gzipped. |
 | 5   | Opening and camera: living field behind the name, camera travel between chapters, hand-off to the list | `Hero.tsx`, `ParticleField.ts`                                                                               | 1     | Done 27 Dec 2026. A living ASCII landscape with one amber peak stands behind the name; the first shape is built out of it, and the last one falls back into it and settles into the project list. The camera flies between shapes and stands still while one holds, and shapes stay clear of the progress rail at any width. The opening costs 0.3 to 0.5 ms more per frame; the chapters cost the same. |
 | 6   | Whole-site check: phone, fallbacks, accessibility, performance, code review                            | all                                                                                                          | 2–5   | Done 27 Dec 2026. The freeze on a first visit is gone (longest stop after Enter from about 2.3 s to under 0.1 s, median of cold starts), and the quiet field is ready within a second of a first load. No shape takes over 100 ms per load task at 4x CPU throttle; total load work is down by about a third. Radar and map are clearer on phones. Fixed on the way: a lost WebGL context, a broken hash, sound after leaving the page, print, phone tap targets, contrast. Two made-up projects worked from the template alone. Still open: real phones were not measured. |
-| 7   | Level 3 preview at `/lab/level-3`                                                                      | `src/app/lab/level-3/`                                                                                       | 6     |        |
-| 8   | Level 4 preview at `/lab/level-4`                                                                      | `src/app/lab/level-4/`                                                                                       | 6     |        |
+| 7   | Level 3 preview at `/lab/level-3`                                                                      | `src/app/lab/level-3/`                                                                                       | 6     | Built 27 Dec 2026, kept local. Branch `claude/upgrade-7-level-3-94bd26`, not merged, not pushed. If it is ever used: Rerank context precision in the radar demo must read 0.70, not 0.71. |
+| 8   | Level 4 preview at `/lab/level-4`                                                                      | `src/app/lab/level-4/`                                                                                       | 6     | Built 27 Dec 2026, kept local. Branch `claude/upgrade-8-level-4-6a35e7`, not merged, not pushed. |
+| 9   | Project section and everything below it: a 3D figure beside the list, filters, skills with evidence, About, Contact | `src/components/figure/`, `src/components/projects/`, `src/components/sections/` | 6 | Built 27 Dec 2026, waiting for the owner's local check. Branch `claude/upgrade-9-lower-page`, not pushed. |
 
-1 and 2 run at the same time, then 3, 4 and 5, then 6, then 7 and 8.
+1 and 2 run at the same time, then 3, 4 and 5, then 6, then 7 and 8, then 9.
 
 The `/lab` pages are unlisted: `noindex`, out of the sitemap, blocked in `robots.ts`, not linked from the site, and none of their code loads on `/`.
 
