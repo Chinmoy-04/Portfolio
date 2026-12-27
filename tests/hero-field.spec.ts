@@ -105,6 +105,19 @@ test("shapes stay clear of the progress rail", async ({ page, isMobile }) => {
   }
 });
 
+test("shapes on the left are not cut off by the window", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones centre every shape");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?intro=none");
+  await expect(page.locator(".hero-poster")).toHaveCSS("opacity", "0", { timeout: 15_000 });
+  const clip = { x: 0, y: 100, width: 12, height: 760 };
+  for (const project of heroProjects.filter((_, i) => i % 2 === 1)) {
+    // Just after the shape has formed, where it is turned the most.
+    await jumpToChapter(page, project.slug, -0.38);
+    await expect.poll(() => draws(page, clip), { message: project.name }).toBe(false);
+  }
+});
+
 test("the field never goes blank between chapters, nor on the way to the list", async ({
   page,
 }) => {

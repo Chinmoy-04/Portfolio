@@ -423,7 +423,7 @@ export function Hero() {
           const textLeft = parent.offsetLeft + el.offsetLeft;
           const gutter = parseFloat(getComputedStyle(parent).paddingLeft);
           const onRight = i % 2 === 0;
-          const left = onRight ? textLeft + el.offsetWidth + SHAPE_GAP : gutter;
+          const left = onRight ? textLeft + el.offsetWidth + SHAPE_GAP : gutter + SHAPE_GAP;
           const right = onRight
             ? width - gutter - (rail ? RAIL_WIDTH + SHAPE_GAP : 0)
             : textLeft - SHAPE_GAP;
