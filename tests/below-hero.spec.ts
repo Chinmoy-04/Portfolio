@@ -115,3 +115,58 @@ test("the email can be copied", async ({ page, context }) => {
   await expect(page.getByRole("button", { name: "Email copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(profile.links.email);
 });
+
+test("the quiet field is calm behind the text, not at its mirror image", async ({ page }) => {
+  // One still frame.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?intro=none#projects");
+  await expect(page.locator("canvas[data-ascii-kit]")).toBeVisible();
+  const lines = await page.evaluate(() => {
+    const range = document.createRange();
+    const out: number[][] = [];
+    document.querySelectorAll("[data-field-clear]").forEach((el) => {
+      if (el.closest("[data-open='false']")) return;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        range.selectNodeContents(node);
+        for (const r of range.getClientRects())
+          if (r.top > 0 && r.bottom < innerHeight) out.push([r.left, r.top, r.width, r.height]);
+      }
+    });
+    return out;
+  });
+  // Nothing but the field.
+  await page.addStyleTag({
+    content: `body * { visibility: hidden !important }
+      canvas[data-ascii-kit] { visibility: visible !important; opacity: 1 !important }`,
+  });
+  /** Share of pixels with a glyph on them: everywhere, and behind the lines of text */
+  const ink = async () => {
+    const png = (await page.screenshot({ scale: "css" })).toString("base64");
+    return page.evaluate(
+      async ({ png, lines }) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const canvas = new OffscreenCanvas(image.width, image.height);
+        const ctx = canvas.getContext("2d")!;
+        ctx.drawImage(image, 0, 0);
+        const share = (x: number, y: number, w: number, h: number) => {
+          const { data } = ctx.getImageData(x, y, Math.max(1, w), Math.max(1, h));
+          let n = 0;
+          for (let i = 0; i < data.length; i += 4) if (data[i] > 24) n++;
+          return [n, data.length / 4];
+        };
+        const [n, of] = share(0, 0, image.width, image.height);
+        const text = lines.map(([x, y, w, h]) => share(x, y, w, h));
+        const sum = (k: number) => text.reduce((a, s) => a + s[k], 0);
+        return { all: n / of, behind: sum(0) / sum(1) };
+      },
+      { png, lines },
+    );
+  };
+  await expect.poll(async () => (await ink()).all).toBeGreaterThan(0.005);
+  const { all, behind } = await ink();
+  expect(behind).toBeLessThan(all / 50);
+});

@@ -71,13 +71,16 @@ export function QuietField({ regionRef }: { regionRef: React.RefObject<HTMLEleme
     observer.observe(region);
 
     // One rect per line of text, so the field keeps flowing between lines
-    // and rows instead of going quiet over whole blocks.
+    // and rows instead of going quiet over whole blocks. The library (4.33) reads
+    // its map of them upside down, so they are handed over mirrored within the canvas
+    // (tests/below-hero.spec.ts notices when a later version no longer does).
     const range = document.createRange();
     const rects = () => {
       const key = `${window.scrollY}|${window.innerWidth}|${window.innerHeight}|${layoutVersion}`;
       if (key === cacheKey) return cache;
       cacheKey = key;
       const next: Rect[] = [];
+      const field = host.getBoundingClientRect();
       region.querySelectorAll<HTMLElement>("[data-field-clear]").forEach((el) => {
         // A closed project panel is clipped to nothing; its text is not shown.
         if (el.closest("[data-open='false']")) return;
@@ -89,7 +92,8 @@ export function QuietField({ regionRef }: { regionRef: React.RefObject<HTMLEleme
           range.selectNodeContents(node);
           for (const r of range.getClientRects()) {
             if (r.bottom < 0 || r.top > window.innerHeight) continue;
-            next.push({ left: r.left, top: r.top, width: r.width, height: r.height });
+            const top = field.top + field.bottom - r.bottom;
+            next.push({ left: r.left, top, width: r.width, height: r.height });
           }
         }
       });
